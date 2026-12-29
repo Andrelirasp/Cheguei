@@ -36,7 +36,10 @@
 **Success Criteria** (what must be TRUE):
   1. Building `assembleRelease` signs the APK using an external `.jks` keystore configured via gitignored `keystore.properties`, with `.jks` and credential files excluded from Git tracking.
   2. Running `scripts/release.sh` executes unit tests, builds the signed release APK, generates a matching SHA-256 `checksum.txt`, and publishes both artifacts to a GitHub Release via `gh release create`.
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 05-01-PLAN.md — Configure external release signing, strict guard, and reproducible `scripts/release.sh` publish pipeline
 
 ### Phase 6: Schema Migration v1→v2 & Headphone Audio Routing
 **Goal**: Preserve existing v1.0 alarms across a Room v1→v2 migration while letting users route alarm audio exclusively to connected headphones with automatic speaker fallback.
