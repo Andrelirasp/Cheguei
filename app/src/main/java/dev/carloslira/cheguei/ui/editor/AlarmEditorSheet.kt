@@ -1,0 +1,374 @@
+package dev.carloslira.cheguei.ui.editor
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.carloslira.cheguei.R
+import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.ui.home.EditorTarget
+import dev.carloslira.cheguei.ui.home.formatDistance
+import dev.carloslira.cheguei.ui.theme.CalmCyanContainer
+import dev.carloslira.cheguei.ui.theme.CalmCyanOnContainer
+import dev.carloslira.cheguei.ui.theme.CalmCyanOnPrimary
+import dev.carloslira.cheguei.ui.theme.CalmCyanPrimary
+import dev.carloslira.cheguei.ui.theme.CalmError
+import dev.carloslira.cheguei.ui.theme.NightOutline
+import dev.carloslira.cheguei.ui.theme.NightSurfaceElevated
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AlarmEditorSheet(
+    target: EditorTarget,
+    onDismiss: () -> Unit,
+    viewModel: AlarmEditorViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(target) {
+        viewModel.openFor(target)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    if (uiState.isEditing) R.string.editor_title_edit else R.string.editor_title_create,
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            MapLibreEditorView(
+                latitude = uiState.latitude,
+                longitude = uiState.longitude,
+                radiusMeters = uiState.radiusMeters,
+                hasLocationPermission = uiState.hasLocationPermission,
+                onMapTap = viewModel::onCoordinateSelected,
+                onCenterOnUserClick = viewModel::onCenterOnUserLocation,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val addressStatusText = when {
+                uiState.isGeocoding -> stringResource(R.string.editor_geocoding_loading)
+                uiState.address.isNotBlank() -> uiState.address
+                else -> stringResource(
+                    R.string.editor_coordinates_fallback,
+                    formatCoordinates(uiState.latitude, uiState.longitude),
+                )
+            }
+            Text(
+                text = addressStatusText,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (uiState.address.isNotBlank() && !uiState.isGeocoding) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (!uiState.isEditing) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.editor_map_empty_prompt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.editor_radius_label),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = formatDistance(uiState.radiusMeters.toFloat()),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = CalmCyanPrimary,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Slider(
+                value = uiState.sliderStepIndex,
+                onValueChange = viewModel::onRadiusStepChanged,
+                valueRange = 0f..AlarmEditorUiState.MAX_SLIDER_STEP.toFloat(),
+                steps = AlarmEditorUiState.MAX_SLIDER_STEP - 1,
+                colors = SliderDefaults.colors(
+                    thumbColor = CalmCyanPrimary,
+                    activeTrackColor = CalmCyanPrimary,
+                    inactiveTrackColor = NightSurfaceElevated,
+                ),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.editor_radius_min),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.editor_radius_max),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            OutlinedTextField(
+                value = uiState.label,
+                onValueChange = viewModel::onLabelChanged,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.editor_nickname_label)) },
+                placeholder = { Text(stringResource(R.string.editor_nickname_placeholder)) },
+                isError = uiState.labelError,
+                supportingText = if (uiState.labelError) {
+                    {
+                        Text(
+                            text = stringResource(R.string.editor_nickname_error),
+                            color = CalmError,
+                        )
+                    }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done,
+                ),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = NightSurfaceElevated,
+                    unfocusedContainerColor = NightSurfaceElevated,
+                    focusedBorderColor = CalmCyanPrimary,
+                    unfocusedBorderColor = NightOutline,
+                    errorBorderColor = CalmError,
+                ),
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = stringResource(R.string.editor_trigger_mode_label),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = uiState.triggerMode == TriggerMode.ENTER,
+                    onClick = { viewModel.onTriggerModeChanged(TriggerMode.ENTER) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp),
+                    label = { Text(stringResource(R.string.editor_trigger_enter)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = NightSurfaceElevated,
+                        selectedContainerColor = CalmCyanContainer,
+                        selectedLabelColor = CalmCyanOnContainer,
+                    ),
+                )
+                FilterChip(
+                    selected = uiState.triggerMode == TriggerMode.EXIT,
+                    onClick = { viewModel.onTriggerModeChanged(TriggerMode.EXIT) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp),
+                    label = { Text(stringResource(R.string.editor_trigger_exit)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = NightSurfaceElevated,
+                        selectedContainerColor = CalmCyanContainer,
+                        selectedLabelColor = CalmCyanOnContainer,
+                    ),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            EditorSwitchRow(
+                label = stringResource(R.string.editor_gradual_volume),
+                checked = uiState.gradualVolume,
+                onCheckedChange = viewModel::onGradualVolumeChanged,
+            )
+
+            EditorSwitchRow(
+                label = stringResource(R.string.editor_vibration),
+                checked = uiState.vibrationEnabled,
+                onCheckedChange = viewModel::onVibrationChanged,
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Button(
+                onClick = { viewModel.onSaveClick(onSaved = onDismiss) },
+                enabled = !uiState.isSaving && !uiState.isDeleting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CalmCyanPrimary,
+                    contentColor = CalmCyanOnPrimary,
+                ),
+            ) {
+                Text(
+                    text = stringResource(R.string.editor_save),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+
+            if (uiState.alarmId != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = viewModel::onDeleteRequest,
+                    enabled = !uiState.isSaving && !uiState.isDeleting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = CalmError,
+                    ),
+                ) {
+                    Text(
+                        text = stringResource(R.string.editor_delete),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+        }
+    }
+
+    if (uiState.showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = viewModel::onDeleteDismiss,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    text = stringResource(R.string.editor_delete_dialog_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.editor_delete_dialog_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::onDeleteDismiss) {
+                    Text(stringResource(R.string.editor_delete_cancel))
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { viewModel.onDeleteConfirm(onDeleted = onDismiss) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = CalmError),
+                ) {
+                    Text(stringResource(R.string.editor_delete_confirm))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun EditorSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
+    }
+}
+
+private fun formatCoordinates(latitude: Double, longitude: Double): String =
+    String.format(Locale.US, "%.4f, %.4f", latitude, longitude)

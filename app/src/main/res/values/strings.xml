@@ -12,4 +12,27 @@
     <string name="home_editor_placeholder">Editor de mapa disponível na próxima etapa</string>
     <string name="home_add_alarm_cd">Adicionar alarme</string>
     <string name="home_alarm_radius">Raio de %1$s</string>
+    <string name="editor_title_create">Novo alarme</string>
+    <string name="editor_title_edit">Editar alarme</string>
+    <string name="editor_map_empty_prompt">Toque no mapa para escolher o destino</string>
+    <string name="editor_geocoding_loading">Buscando endereço…</string>
+    <string name="editor_coordinates_fallback">Coordenadas selecionadas (%1$s). Você pode nomear o alarme manualmente.</string>
+    <string name="editor_radius_label">Raio do alerta</string>
+    <string name="editor_radius_min">200 m</string>
+    <string name="editor_radius_max">5 km</string>
+    <string name="editor_nickname_label">Apelido da parada</string>
+    <string name="editor_nickname_placeholder">Ex.: Casa, Trabalho, Estação Sé</string>
+    <string name="editor_nickname_error">Digite um apelido curto (até 60 caracteres) para salvar este alarme.</string>
+    <string name="editor_trigger_mode_label">Quando avisar</string>
+    <string name="editor_trigger_enter">Avise ao chegar</string>
+    <string name="editor_trigger_exit">Avise ao sair</string>
+    <string name="editor_gradual_volume">Som gradual</string>
+    <string name="editor_vibration">Vibração</string>
+    <string name="editor_save">Salvar alarme</string>
+    <string name="editor_delete">Excluir alarme</string>
+    <string name="editor_delete_dialog_title">Excluir este alarme?</string>
+    <string name="editor_delete_dialog_body">Excluir este alarme? Ele será removido permanentemente.</string>
+    <string name="editor_delete_cancel">Cancelar</string>
+    <string name="editor_delete_confirm">Excluir</string>
+    <string name="editor_center_on_user_cd">Centralizar na minha localização</string>
 </resources>
