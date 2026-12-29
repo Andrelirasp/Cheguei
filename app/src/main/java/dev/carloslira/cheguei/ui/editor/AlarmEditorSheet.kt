@@ -2,9 +2,11 @@ package dev.carloslira.cheguei.ui.editor
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -35,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
@@ -43,7 +47,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +69,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.geo.formatDistance
 import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.domain.schedule.ScheduleDays
+import dev.carloslira.cheguei.domain.schedule.formatMinutes
 import dev.carloslira.cheguei.ui.permissions.MonitoringPermissionRationaleDialog
 import dev.carloslira.cheguei.ui.permissions.areMonitoringPermissionsGranted
 import dev.carloslira.cheguei.ui.permissions.hasMonitoringPermissions
@@ -87,6 +95,7 @@ fun AlarmEditorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     var showPermissionRationale by remember { mutableStateOf(false) }
+    var editingTimeKind by remember { mutableStateOf<ScheduleTimeField?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -417,14 +426,41 @@ fun AlarmEditorSheet(
                 onCheckedChange = viewModel::onHeadphoneOnlyChanged,
             )
 
+            EditorSwitchRow(
+                label = stringResource(R.string.editor_schedule_toggle),
+                subtitle = stringResource(R.string.editor_schedule_subtitle),
+                checked = uiState.scheduleEnabled,
+                onCheckedChange = viewModel::onScheduleEnabledChanged,
+            )
+
+            AnimatedVisibility(visible = uiState.scheduleEnabled) {
+                ScheduleConfigSection(
+                    daysMask = uiState.scheduleDaysMask,
+                    startMinutes = uiState.scheduleStartMinutes,
+                    endMinutes = uiState.scheduleEndMinutes,
+                    daysError = uiState.scheduleDaysError,
+                    timeError = uiState.scheduleTimeError,
+                    onPresetSelected = viewModel::onSchedulePresetSelected,
+                    onDayToggled = viewModel::onScheduleDayToggled,
+                    onStartTimeClick = { editingTimeKind = ScheduleTimeField.START },
+                    onEndTimeClick = { editingTimeKind = ScheduleTimeField.END },
+                )
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
                 onClick = {
-                    val willBeEnabled = uiState.alarmId == null || uiState.isEnabled
-                    if (uiState.label.trim().isEmpty() || !willBeEnabled || hasMonitoringPermissions(context)) {
+                    val hasInvalidSchedule = uiState.scheduleEnabled &&
+                        (uiState.scheduleDaysMask == 0 || uiState.scheduleStartMinutes == uiState.scheduleEndMinutes)
+                    val willPotentiallyMonitor = uiState.alarmId == null || uiState.isEnabled || uiState.scheduleEnabled
+                    if (uiState.label.trim().isEmpty() ||
+                        hasInvalidSchedule ||
+                        !willPotentiallyMonitor ||
+                        hasMonitoringPermissions(context)
+                    ) {
                         viewModel.onSaveClick(
-                            permissionsGranted = !willBeEnabled || hasMonitoringPermissions(context),
+                            permissionsGranted = !willPotentiallyMonitor || hasMonitoringPermissions(context),
                             onSaved = onDismiss,
                         )
                     } else {
@@ -512,6 +548,234 @@ fun AlarmEditorSheet(
             },
         )
     }
+
+    editingTimeKind?.let { field ->
+        val initialMinutes = when (field) {
+            ScheduleTimeField.START -> uiState.scheduleStartMinutes
+            ScheduleTimeField.END -> uiState.scheduleEndMinutes
+        }
+        ScheduleTimePickerDialog(
+            title = stringResource(
+                when (field) {
+                    ScheduleTimeField.START -> R.string.editor_schedule_picker_start_title
+                    ScheduleTimeField.END -> R.string.editor_schedule_picker_end_title
+                },
+            ),
+            initialMinutes = initialMinutes,
+            onDismiss = { editingTimeKind = null },
+            onConfirm = { totalMinutes ->
+                when (field) {
+                    ScheduleTimeField.START -> viewModel.onScheduleStartMinutesChanged(totalMinutes)
+                    ScheduleTimeField.END -> viewModel.onScheduleEndMinutesChanged(totalMinutes)
+                }
+                editingTimeKind = null
+            },
+        )
+    }
+}
+
+private enum class ScheduleTimeField {
+    START,
+    END,
+}
+
+private val SCHEDULE_WEEKDAY_CHIPS = listOf(
+    ScheduleDays.MONDAY to "S",
+    ScheduleDays.TUESDAY to "T",
+    ScheduleDays.WEDNESDAY to "Q",
+    ScheduleDays.THURSDAY to "Q",
+    ScheduleDays.FRIDAY to "S",
+    ScheduleDays.SATURDAY to "S",
+    ScheduleDays.SUNDAY to "D",
+)
+
+@Composable
+private fun ScheduleConfigSection(
+    daysMask: Int,
+    startMinutes: Int,
+    endMinutes: Int,
+    daysError: Boolean,
+    timeError: Boolean,
+    onPresetSelected: (Int) -> Unit,
+    onDayToggled: (Int) -> Unit,
+    onStartTimeClick: () -> Unit,
+    onEndTimeClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = daysMask == ScheduleDays.WEEKDAYS_MASK,
+                onClick = { onPresetSelected(ScheduleDays.WEEKDAYS_MASK) },
+                modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.editor_schedule_preset_weekdays)) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = NightSurfaceElevated,
+                    selectedContainerColor = CalmCyanContainer,
+                    selectedLabelColor = CalmCyanOnContainer,
+                ),
+            )
+            FilterChip(
+                selected = daysMask == ScheduleDays.WEEKENDS_MASK,
+                onClick = { onPresetSelected(ScheduleDays.WEEKENDS_MASK) },
+                modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.editor_schedule_preset_weekends)) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = NightSurfaceElevated,
+                    selectedContainerColor = CalmCyanContainer,
+                    selectedLabelColor = CalmCyanOnContainer,
+                ),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SCHEDULE_WEEKDAY_CHIPS.forEach { (dayBit, label) ->
+                val selected = (daysMask and dayBit) != 0
+                Surface(
+                    onClick = { onDayToggled(dayBit) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp),
+                    shape = CircleShape,
+                    color = if (selected) CalmCyanContainer else NightSurfaceElevated,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (selected) CalmCyanPrimary else NightOutline,
+                    ),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) {
+                                CalmCyanOnContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (daysError) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.editor_schedule_days_error),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = onStartTimeClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, NightOutline),
+            ) {
+                Text(
+                    text = "${stringResource(R.string.editor_schedule_start_label)}: ${formatMinutes(startMinutes)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            OutlinedButton(
+                onClick = onEndTimeClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, NightOutline),
+            ) {
+                Text(
+                    text = "${stringResource(R.string.editor_schedule_end_label)}: ${formatMinutes(endMinutes)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+
+        if (startMinutes > endMinutes) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.editor_schedule_overnight_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (timeError) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.editor_schedule_time_error),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScheduleTimePickerDialog(
+    title: String,
+    initialMinutes: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    val clamped = initialMinutes.coerceIn(0, 1439)
+    val timePickerState = rememberTimePickerState(
+        initialHour = clamped / 60,
+        initialMinute = clamped % 60,
+        is24Hour = true,
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
+        text = {
+            TimePicker(state = timePickerState)
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.editor_delete_cancel))
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(timePickerState.hour * 60 + timePickerState.minute)
+                },
+            ) {
+                Text(stringResource(R.string.editor_schedule_picker_confirm))
+            }
+        },
+    )
 }
 
 @Composable

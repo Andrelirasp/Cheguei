@@ -76,6 +76,7 @@ import dev.carloslira.cheguei.BuildConfig
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.geo.formatDistance
 import dev.carloslira.cheguei.domain.model.LocationAlarm
+import dev.carloslira.cheguei.domain.schedule.formatScheduleSummary
 import dev.carloslira.cheguei.service.MonitoringNotificationHelper
 import dev.carloslira.cheguei.ui.debug.DebugSimulatorSheet
 import dev.carloslira.cheguei.ui.editor.AlarmEditorSheet
@@ -511,6 +512,21 @@ private fun AlarmListItem(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
+                if (alarm.scheduleEnabled) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = formatScheduleSummary(
+                            daysMask = alarm.scheduleDaysMask,
+                            startMinutes = alarm.scheduleStartMinutes,
+                            endMinutes = alarm.scheduleEndMinutes,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             Switch(
