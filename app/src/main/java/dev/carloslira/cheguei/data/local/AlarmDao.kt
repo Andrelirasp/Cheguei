@@ -1,0 +1,24 @@
+package dev.carloslira.cheguei.data.local
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AlarmDao {
+    @Query("SELECT * FROM location_alarms ORDER BY is_enabled DESC, created_at DESC, id DESC")
+    fun observeAllAlarms(): Flow<List<AlarmEntity>>
+
+    @Query("SELECT * FROM location_alarms WHERE id = :id")
+    suspend fun getById(id: Long): AlarmEntity?
+
+    @Upsert
+    suspend fun upsert(entity: AlarmEntity): Long
+
+    @Query("UPDATE location_alarms SET is_enabled = :enabled WHERE id = :id")
+    suspend fun setEnabled(id: Long, enabled: Boolean)
+
+    @Query("DELETE FROM location_alarms WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
