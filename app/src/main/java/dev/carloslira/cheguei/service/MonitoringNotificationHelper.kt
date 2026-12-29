@@ -14,13 +14,15 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.carloslira.cheguei.MainActivity
 import dev.carloslira.cheguei.R
+import dev.carloslira.cheguei.domain.model.TriggerMode
 import dev.carloslira.cheguei.ui.home.formatDistance
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Manages notification channels, persistent foreground monitoring notifications with the
- * "Parar monitoramento" action, and Phase 3 temporary arrival preview notifications.
+ * "Parar monitoramento" action, and silent [NotificationCompat.Builder.setFullScreenIntent]
+ * arrival alarm notifications.
  */
 @Singleton
 class MonitoringNotificationHelper @Inject constructor(
@@ -33,6 +35,8 @@ class MonitoringNotificationHelper @Inject constructor(
 
     fun ensureChannels() {
         val manager = notificationManager ?: return
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_ID_ARRIVAL)
+
         val monitoringChannel = NotificationChannel(
             CHANNEL_ID_MONITORING,
             context.getString(R.string.notification_channel_monitoring_name),
@@ -43,11 +47,13 @@ class MonitoringNotificationHelper @Inject constructor(
         }
 
         val arrivalChannel = NotificationChannel(
-            CHANNEL_ID_ARRIVAL_PREVIEW,
+            CHANNEL_ID_ARRIVAL_ALARM,
             context.getString(R.string.notification_channel_arrival_name),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = context.getString(R.string.notification_channel_arrival_description)
+            setSound(null, null)
+            enableVibration(false)
         }
 
         manager.createNotificationChannels(listOf(monitoringChannel, arrivalChannel))
@@ -111,25 +117,47 @@ class MonitoringNotificationHelper @Inject constructor(
         lastMonitoringText = null
     }
 
-    fun showArrivalPreviewNotification(alarmId: Long, label: String) {
+    fun showArrivalAlarmNotification(
+        alarmId: Long,
+        label: String,
+        triggerMode: TriggerMode,
+    ) {
+        val manager = notificationManager ?: return
         ensureChannels()
         if (!canPostNotifications()) {
             return
         }
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID_ARRIVAL_PREVIEW)
+        val fullScreenPendingIntent = createFullScreenTriggerPendingIntent(
+            alarmId = alarmId,
+            label = label,
+            triggerMode = triggerMode,
+        )
+        val (titleRes, bodyRes) = when (triggerMode) {
+            TriggerMode.ENTER -> R.string.notification_arrival_title to R.string.notification_arrival_body
+            TriggerMode.EXIT -> R.string.notification_exit_title to R.string.notification_exit_body
+        }
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_ARRIVAL_ALARM)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(context.getString(R.string.notification_arrival_title, label))
-            .setContentText(context.getString(R.string.notification_arrival_body, label))
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentTitle(context.getString(titleRes, label))
+            .setContentText(context.getString(bodyRes, label))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setContentIntent(createOpenAppPendingIntent())
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setContentIntent(fullScreenPendingIntent)
+            .setFullScreenIntent(fullScreenPendingIntent, true)
             .build()
 
-        notificationManager?.notify(notificationIdForArrival(alarmId), notification)
+        manager.notify(notificationIdForArrival(alarmId), notification)
     }
 
-    fun cancelArrivalPreviewNotification(alarmId: Long) {
+    @Deprecated("Use showArrivalAlarmNotification", ReplaceWith("showArrivalAlarmNotification(alarmId, label, TriggerMode.ENTER)"))
+    fun showArrivalPreviewNotification(alarmId: Long, label: String) {
+        showArrivalAlarmNotification(alarmId = alarmId, label = label, triggerMode = TriggerMode.ENTER)
+    }
+
+    fun cancelArrivalNotification(alarmId: Long) {
         notificationManager?.cancel(notificationIdForArrival(alarmId))
     }
 
@@ -143,6 +171,26 @@ class MonitoringNotificationHelper @Inject constructor(
             remainingMeters != null -> "Faltam ${formatDistance(remainingMeters)} para $label"
             else -> label
         }
+    }
+
+    private fun createFullScreenTriggerPendingIntent(
+        alarmId: Long,
+        label: String,
+        triggerMode: TriggerMode,
+    ): PendingIntent {
+        val intent = Intent().apply {
+            setClassName(context.packageName, ALARM_TRIGGER_ACTIVITY_CLASS)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_ALARM_ID, alarmId)
+            putExtra(EXTRA_ALARM_LABEL, label)
+            putExtra(EXTRA_TRIGGER_MODE, triggerMode.name)
+        }
+        return PendingIntent.getActivity(
+            context,
+            notificationIdForArrival(alarmId),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun createOpenAppPendingIntent(): PendingIntent {
@@ -185,8 +233,13 @@ class MonitoringNotificationHelper @Inject constructor(
 
     companion object {
         const val CHANNEL_ID_MONITORING = "monitoring_channel"
-        const val CHANNEL_ID_ARRIVAL_PREVIEW = "arrival_channel"
+        const val LEGACY_CHANNEL_ID_ARRIVAL = "arrival_channel"
+        const val CHANNEL_ID_ARRIVAL_ALARM = "arrival_alarm_channel"
         const val NOTIFICATION_ID_MONITORING = 1001
+        const val ALARM_TRIGGER_ACTIVITY_CLASS = "dev.carloslira.cheguei.ui.trigger.AlarmTriggerActivity"
+        const val EXTRA_ALARM_ID = "extra_alarm_id"
+        const val EXTRA_ALARM_LABEL = "extra_alarm_label"
+        const val EXTRA_TRIGGER_MODE = "extra_trigger_mode"
         private const val NOTIFICATION_ID_ARRIVAL_BASE = 2000
         private const val REQUEST_CODE_OPEN_APP = 100
         private const val REQUEST_CODE_STOP_MONITORING = 101

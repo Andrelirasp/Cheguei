@@ -14,5 +14,6 @@ sealed interface MonitorState {
     data class Triggered(
         val alarmId: Long,
         val label: String,
+        val triggerMode: TriggerMode = TriggerMode.ENTER,
     ) : MonitorState
 }
