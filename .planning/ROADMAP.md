@@ -13,7 +13,7 @@ Cheguei delivers an offline-first, zero-billing Android commuter alarm in four v
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation, Persistence & Reactive Home** - Project setup (AGP 9.1.1, Kotlin 2.2.10, Hilt, Room, DataStore) and calm state-driven Home screen (completed 2026-12-29)
-- [ ] **Phase 2: Modal Map Editor & Geo Math** - Single `ModalBottomSheet` MapLibre editor, native `Geocoder`, and 64-vertex spherical radius polygon
+- [x] **Phase 2: Modal Map Editor & Geo Math** - Single `ModalBottomSheet` MapLibre editor, native `Geocoder`, and 64-vertex spherical radius polygon (completed 2026-12-29)
 - [ ] **Phase 3: Adaptive Background Location Engine** - `LocationMonitorService` (`FusedLocationProviderClient`), distance-adaptive `PollingPolicy`, `TriggerValidator`, and OEM battery/permission guidance
 - [ ] **Phase 4: Lock-Screen Trigger, Audio & Debug Simulator** - `FullScreenIntent` `AlarmTriggerActivity`, `SlideToDismiss`, gradual `USAGE_ALARM` audio/vibration, and `MockRouteSimulator`
 
@@ -58,7 +58,7 @@ Plans:
   2. User can tap the map to place a pin and see the street address auto-filled via native `Geocoder`, falling back gracefully when offline or timed out.
   3. User can drag the radius slider (200m–5000m) and see a geographic meter-accurate 64-vertex spherical polygon perimeter update smoothly in real time.
   4. User can set a short nickname, choose *"Avise ao chegar"* (`ENTER`) or *"Avise ao sair"* (`EXIT`), toggle *Som gradual* and *Vibração*, and save or delete the alarm directly from the sheet.
-**Plans:** 3/3 plans executed
+**Plans:** 3/3 plans complete
 - [x] 02-01-PLAN.md
 - [x] 02-02-PLAN.md
 - [x] 02-03-PLAN.md
@@ -97,6 +97,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation, Persistence & Reactive Home | 5/5 | Complete    | 2026-12-29 |
-| 2. Modal Map Editor & Geo Math | 3/3 | In Progress | - |
+| 2. Modal Map Editor & Geo Math | 3/3 | Complete    | 2026-12-29 |
 | 3. Adaptive Background Location Engine | 0/TBD | Not started | - |
 | 4. Lock-Screen Trigger, Audio & Debug Simulator | 0/TBD | Not started | - |
