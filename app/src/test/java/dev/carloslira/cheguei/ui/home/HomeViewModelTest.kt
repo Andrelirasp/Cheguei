@@ -98,7 +98,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `uiState passes through active-first alarms and derives fallback banner when Idle`() = runTest {
+    fun `uiState passes through active-first alarms and defaults isWeakSignal to false when Idle`() = runTest {
         val activeAlarm = sampleAlarm(id = 2L, label = "Trabalho", isEnabled = true)
         val inactiveAlarm = sampleAlarm(id = 1L, label = "Casa", isEnabled = false)
         alarmsFlow.value = listOf(activeAlarm, inactiveAlarm)
@@ -109,50 +109,34 @@ class HomeViewModelTest {
             assertEquals(HomeUiState(), awaitItem())
             val state = awaitItem()
             assertEquals(listOf(activeAlarm, inactiveAlarm), state.alarms)
-            assertEquals("Trabalho", state.activeBanner?.label)
-            assertEquals(1, state.activeBanner?.activeAlarmsCount)
-            assertNull(state.activeBanner?.remainingDistanceText)
-            assertFalse(state.activeBanner?.isWeakSignal ?: true)
+            assertFalse(state.isWeakSignal)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `uiState emits null activeBanner when no alarms are enabled and monitor is Idle`() = runTest {
+    fun `uiState keeps isWeakSignal false when no alarms are enabled and monitor is Idle`() = runTest {
         alarmsFlow.value = listOf(sampleAlarm(id = 1L, label = "Casa", isEnabled = false))
         val viewModel = createViewModel()
 
         viewModel.uiState.test {
             assertEquals(HomeUiState(), awaitItem())
             val state = awaitItem()
-            assertNull(state.activeBanner)
+            assertFalse(state.isWeakSignal)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `uiState propagates Monitoring distance and weak signal only when isWeakSignal is true`() = runTest {
+    fun `uiState propagates Monitoring weak signal only when isWeakSignal is true`() = runTest {
         val alarm = sampleAlarm(id = 1L, label = "Estação Sé", isEnabled = true)
         alarmsFlow.value = listOf(alarm)
         val viewModel = createViewModel()
 
         viewModel.uiState.test {
             assertEquals(HomeUiState(), awaitItem())
-            awaitItem() // initial Idle fallback
-
-            monitorStateHolder.update(
-                MonitorState.Monitoring(
-                    nearestAlarmId = 1L,
-                    nearestAlarmLabel = "Estação Sé",
-                    activeAlarmsCount = 2,
-                    remainingMeters = 1420f,
-                    isWeakSignal = false,
-                )
-            )
-            val monitoringNormal = awaitItem()
-            assertEquals("1.4 km", monitoringNormal.activeBanner?.remainingDistanceText)
-            assertEquals(2, monitoringNormal.activeBanner?.activeAlarmsCount)
-            assertFalse(monitoringNormal.activeBanner?.isWeakSignal ?: true)
+            val initialState = awaitItem()
+            assertFalse(initialState.isWeakSignal)
 
             monitorStateHolder.update(
                 MonitorState.Monitoring(
@@ -164,8 +148,19 @@ class HomeViewModelTest {
                 )
             )
             val monitoringWeak = awaitItem()
-            assertEquals("450 m", monitoringWeak.activeBanner?.remainingDistanceText)
-            assertTrue(monitoringWeak.activeBanner?.isWeakSignal == true)
+            assertTrue(monitoringWeak.isWeakSignal)
+
+            monitorStateHolder.update(
+                MonitorState.Monitoring(
+                    nearestAlarmId = 1L,
+                    nearestAlarmLabel = "Estação Sé",
+                    activeAlarmsCount = 2,
+                    remainingMeters = 1420f,
+                    isWeakSignal = false,
+                )
+            )
+            val monitoringNormal = awaitItem()
+            assertFalse(monitoringNormal.isWeakSignal)
 
             cancelAndIgnoreRemainingEvents()
         }

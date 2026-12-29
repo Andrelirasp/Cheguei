@@ -10,7 +10,14 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -178,11 +185,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            uiState.activeBanner?.let { banner ->
-                ActiveMonitorCard(banner = banner)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
             if (uiState.showFullScreenIntentBanner) {
                 FullScreenIntentBanner(
                     onConfigureClick = { openFullScreenIntentSettings(context) },
@@ -224,6 +226,7 @@ fun HomeScreen(
                     ) { alarm ->
                         AlarmListItem(
                             alarm = alarm,
+                            isWeakSignal = uiState.isWeakSignal,
                             onClick = { viewModel.onEditAlarmClick(alarm.id) },
                             onToggle = { enabled ->
                                 if (!enabled || hasMonitoringPermissions(context)) {
@@ -489,6 +492,7 @@ private fun openAppDetailsSettings(context: Context) {
 @Composable
 private fun AlarmListItem(
     alarm: LocationAlarm,
+    isWeakSignal: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -523,13 +527,22 @@ private fun AlarmListItem(
             Column(
                 modifier = Modifier.weight(1f),
             ) {
-                Text(
-                    text = alarm.label,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AlarmStatusDot(
+                        isEnabled = alarm.isEnabled,
+                        isWeakSignal = isWeakSignal,
+                    )
+                    Text(
+                        text = alarm.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 if (alarm.address.isNotBlank()) {
                     Spacer(modifier = Modifier.height(2.dp))
@@ -602,5 +615,50 @@ private fun EmptyAlarmsState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun AlarmStatusDot(
+    isEnabled: Boolean,
+    isWeakSignal: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val dotColor = when {
+        !isEnabled -> MaterialTheme.colorScheme.error
+        isWeakSignal -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    if (isEnabled && !isWeakSignal) {
+        val infiniteTransition = rememberInfiniteTransition(label = "alarmStatusPulse")
+        val pulse by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "pulse",
+        )
+        Canvas(modifier = modifier.size(14.dp)) {
+            val maxRadius = size.minDimension / 2f
+            drawCircle(
+                color = dotColor.copy(alpha = (1f - pulse) * 0.45f),
+                radius = maxRadius * (0.45f + 0.55f * pulse),
+            )
+            drawCircle(
+                color = dotColor,
+                radius = maxRadius * 0.45f,
+            )
+        }
+    } else {
+        Canvas(modifier = modifier.size(14.dp)) {
+            val maxRadius = size.minDimension / 2f
+            drawCircle(
+                color = dotColor,
+                radius = maxRadius * 0.45f,
+            )
+        }
     }
 }

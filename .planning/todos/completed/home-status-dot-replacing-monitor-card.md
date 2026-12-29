@@ -2,7 +2,7 @@
 created: 2026-12-29T13:26:00-03:00
 title: Substituir card de Monitorando por bolinha de status ao lado do título do alarme
 area: ui
-status: pending
+status: completed
 ---
 
 ## Problem / Request

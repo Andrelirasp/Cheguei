@@ -77,27 +77,12 @@ class HomeViewModel internal constructor(
         bannerPermissionsFlow,
     ) { alarms, monitorState, editorTarget, permissions ->
         val enabledAlarms = alarms.filter { it.isEnabled }
-        val activeBanner = when (monitorState) {
-            is MonitorState.Monitoring -> ActiveMonitorBanner(
-                label = monitorState.nearestAlarmLabel,
-                activeAlarmsCount = monitorState.activeAlarmsCount,
-                remainingDistanceText = formatDistance(monitorState.remainingMeters),
-                isWeakSignal = monitorState.isWeakSignal,
-            )
-            else -> enabledAlarms.firstOrNull()?.let { firstEnabled ->
-                ActiveMonitorBanner(
-                    label = firstEnabled.label,
-                    activeAlarmsCount = enabledAlarms.size,
-                    remainingDistanceText = null,
-                    isWeakSignal = false,
-                )
-            }
-        }
+        val isWeakSignal = (monitorState as? MonitorState.Monitoring)?.isWeakSignal == true
         val showBatteryBanner =
             enabledAlarms.isNotEmpty() && !permissions.isIgnoringBattery && !permissions.batteryDismissed
         HomeUiState(
             alarms = alarms,
-            activeBanner = activeBanner,
+            isWeakSignal = isWeakSignal,
             editorTarget = editorTarget,
             showBatteryOptimizationBanner = showBatteryBanner,
             showFullScreenIntentBanner = !permissions.canUseFullScreenIntent,
