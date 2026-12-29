@@ -63,4 +63,10 @@
     <string name="fsi_banner_title">Permitir alarme na tela bloqueada</string>
     <string name="fsi_banner_body">Ative a permissão de tela cheia para abrir o alarme automaticamente mesmo com o celular bloqueado.</string>
     <string name="fsi_banner_configure">Permitir</string>
+    <string name="debug_simulator_chip">Debug GPS</string>
+    <string name="debug_simulator_title">Simulador de rota (Debug)</string>
+    <string name="debug_simulator_no_active">Ative ao menos um alarme na Home para simular a rota.</string>
+    <string name="debug_simulator_run_stepped">Simular aproximação em etapas</string>
+    <string name="debug_simulator_manual_title">Injeção manual de coordenada</string>
+    <string name="debug_simulator_inject">Injetar coordenada</string>
 </resources>

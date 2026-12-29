@@ -31,9 +31,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -65,9 +67,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.carloslira.cheguei.BuildConfig
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.service.MonitoringNotificationHelper
+import dev.carloslira.cheguei.ui.debug.DebugSimulatorSheet
 import dev.carloslira.cheguei.ui.editor.AlarmEditorSheet
 import dev.carloslira.cheguei.ui.trigger.AlarmTriggerActivity
 
@@ -82,6 +86,7 @@ fun HomeScreen(
 
     var pendingEnableAlarmId by remember { mutableStateOf<Long?>(null) }
     var showPermissionRationale by remember { mutableStateOf(false) }
+    var showDebugSheet by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -140,11 +145,36 @@ fun HomeScreen(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+
+                if (BuildConfig.DEBUG) {
+                    AssistChip(
+                        onClick = { showDebugSheet = true },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.debug_simulator_chip),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.BugReport,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -227,6 +257,13 @@ fun HomeScreen(
         AlarmEditorSheet(
             target = target,
             onDismiss = viewModel::onDismissEditor,
+        )
+    }
+
+    if (BuildConfig.DEBUG && showDebugSheet) {
+        DebugSimulatorSheet(
+            alarms = uiState.alarms,
+            onDismiss = { showDebugSheet = false },
         )
     }
 }
