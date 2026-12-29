@@ -49,7 +49,11 @@ Plans:
   1. Existing v1.0 alarms survive upgrading to Room schema v2 without data loss, and user can toggle *"Tocar só no fone"* per alarm in `AlarmEditorSheet`.
   2. When *"Tocar só no fone"* is enabled and headphones (Bluetooth A2DP/BLE or wired/USB) are connected, the triggered alarm plays `USAGE_ALARM` audio exclusively through the connected headphones, using a bundled `res/raw/` tone fallback if system alarm URIs fail.
   3. If headphones disconnect during active alarm playback, audio automatically falls back to the device speaker while preserving gradual fade-in and vibration.
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 06-01-PLAN.md — Room v1→v2 non-destructive migration (`MIGRATION_1_2`) & `AlarmEditorSheet` *"Tocar só no fone"* toggle
+- [ ] 06-02-PLAN.md — Headphone-only `USAGE_ALARM` routing, `res/raw/` fallback & `AudioDeviceCallback` speaker recovery
 
 ### Phase 7: Recurring Commute Schedules
 **Goal**: Automate daily commute protection with recurring weekday and time-window schedules that reliably arm and disarm alarms without overriding manual user stops.
