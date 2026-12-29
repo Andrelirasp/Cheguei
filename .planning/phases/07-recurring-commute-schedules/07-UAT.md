@@ -4,8 +4,9 @@ phase: 07-recurring-commute-schedules
 source:
   - 07-01-SUMMARY.md
   - 07-02-SUMMARY.md
+  - 07-03-SUMMARY.md
 started: 2026-12-29T18:59:00-03:00
-updated: 2026-12-29T22:02:29.415Z
+updated: 2026-12-29T22:08:23.183Z
 ---
 
 ## Current Test
@@ -27,25 +28,17 @@ expected: Com um alarme agendado para iniciar em ~2 minutos e o app em segundo p
 result: pass
 
 ### 4. Desarme automático no fim da janela e respeito à parada manual
-expected: Quando um alarme armado pelo agendamento atinge o horário de fim da janela, ele desarma automaticamente e para o monitoramento. Se o usuário desativar o alarme manualmente antes do fim da janela, ele permanece desligado após o horário de fim sem ser reativado nem sobrescrito.
-result: issue
-reported: "Depoiss do horário programado ele ficou na tela de chegada e parou de tocar"
-severity: major
+expected: Quando um alarme armado pelo agendamento atinge o horário de fim da janela (mesmo se estiver na tela de chegada), ele desarma automaticamente, fecha a tela de chegada se estiver aberta, para áudio/notificação e encerra o monitoramento. Se o usuário desativar o alarme manualmente antes do fim da janela, ele permanece desligado após o horário de fim sem ser reativado nem sobrescrito.
+result: pass
 
 ## Summary
 
 total: 4
-passed: 3
-issues: 1
+passed: 4
+issues: 0
 pending: 0
 skipped: 0
 
 ## Gaps
 
-- truth: "Quando um alarme armado pelo agendamento atinge o horário de fim da janela, ele desarma automaticamente e para o monitoramento (sem deixar tela de disparo travada/silenciada)."
-  status: failed
-  reason: "User reported: Depoiss do horário programado ele ficou na tela de chegada e parou de tocar"
-  severity: major
-  test: 4
-  artifacts: []
-  missing: []
+[none]
