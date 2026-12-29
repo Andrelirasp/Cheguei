@@ -77,33 +77,33 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FOUND-01 | Pending | Pending |
-| FOUND-02 | Pending | Pending |
-| FOUND-03 | Pending | Pending |
-| HOME-01 | Pending | Pending |
-| HOME-02 | Pending | Pending |
-| HOME-03 | Pending | Pending |
-| HOME-04 | Pending | Pending |
-| EDIT-01 | Pending | Pending |
-| EDIT-02 | Pending | Pending |
-| EDIT-03 | Pending | Pending |
-| EDIT-04 | Pending | Pending |
-| EDIT-05 | Pending | Pending |
-| LOC-01 | Pending | Pending |
-| LOC-02 | Pending | Pending |
-| LOC-03 | Pending | Pending |
-| LOC-04 | Pending | Pending |
-| LOC-05 | Pending | Pending |
-| TRIG-01 | Pending | Pending |
-| TRIG-02 | Pending | Pending |
-| TRIG-03 | Pending | Pending |
-| TRIG-04 | Pending | Pending |
-| TRIG-05 | Pending | Pending |
+| FOUND-01 | Phase 1 | Pending |
+| FOUND-02 | Phase 1 | Pending |
+| FOUND-03 | Phase 1 | Pending |
+| HOME-01 | Phase 1 | Pending |
+| HOME-02 | Phase 1 | Pending |
+| HOME-03 | Phase 1 | Pending |
+| HOME-04 | Phase 1 | Pending |
+| EDIT-01 | Phase 2 | Pending |
+| EDIT-02 | Phase 2 | Pending |
+| EDIT-03 | Phase 2 | Pending |
+| EDIT-04 | Phase 2 | Pending |
+| EDIT-05 | Phase 2 | Pending |
+| LOC-01 | Phase 3 | Pending |
+| LOC-02 | Phase 3 | Pending |
+| LOC-03 | Phase 3 | Pending |
+| LOC-04 | Phase 3 | Pending |
+| LOC-05 | Phase 3 | Pending |
+| TRIG-01 | Phase 4 | Pending |
+| TRIG-02 | Phase 4 | Pending |
+| TRIG-03 | Phase 4 | Pending |
+| TRIG-04 | Phase 4 | Pending |
+| TRIG-05 | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 22 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 22
+- Mapped to phases: 22
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-29*
