@@ -118,6 +118,12 @@ class AlarmEditorViewModel internal constructor(
                         triggerMode = alarm.triggerMode,
                         gradualVolume = alarm.gradualVolume,
                         vibrationEnabled = alarm.vibrationEnabled,
+                        headphoneOnly = alarm.headphoneOnly,
+                        scheduleEnabled = alarm.scheduleEnabled,
+                        scheduleDaysMask = alarm.scheduleDaysMask,
+                        scheduleStartMinutes = alarm.scheduleStartMinutes,
+                        scheduleEndMinutes = alarm.scheduleEndMinutes,
+                        armedBySchedule = alarm.armedBySchedule,
                         isEnabled = alarm.isEnabled,
                         createdAt = alarm.createdAt,
                         hasLocationPermission = hasPermission,
@@ -232,6 +238,12 @@ class AlarmEditorViewModel internal constructor(
         }
     }
 
+    fun onHeadphoneOnlyChanged(enabled: Boolean) {
+        _uiState.update {
+            it.copy(headphoneOnly = enabled)
+        }
+    }
+
     fun onSaveClick(
         permissionsGranted: Boolean = true,
         onSaved: () -> Unit,
@@ -263,6 +275,12 @@ class AlarmEditorViewModel internal constructor(
             isEnabled = finalEnabled,
             gradualVolume = current.gradualVolume,
             vibrationEnabled = current.vibrationEnabled,
+            headphoneOnly = current.headphoneOnly,
+            scheduleEnabled = current.scheduleEnabled,
+            scheduleDaysMask = current.scheduleDaysMask,
+            scheduleStartMinutes = current.scheduleStartMinutes,
+            scheduleEndMinutes = current.scheduleEndMinutes,
+            armedBySchedule = current.armedBySchedule,
             createdAt = current.createdAt ?: System.currentTimeMillis(),
         )
 

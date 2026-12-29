@@ -27,6 +27,8 @@
     <string name="editor_trigger_exit">Quando eu sair</string>
     <string name="editor_gradual_volume">Som gradual</string>
     <string name="editor_vibration">Vibração</string>
+    <string name="editor_headphone_only">Tocar só no fone</string>
+    <string name="editor_headphone_only_subtitle">Se o fone desconectar, toca no alto-falante</string>
     <string name="editor_save">Salvar alarme</string>
     <string name="editor_delete">Excluir alarme</string>
     <string name="editor_delete_dialog_title">Excluir este alarme?</string>

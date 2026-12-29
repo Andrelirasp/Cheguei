@@ -410,6 +410,13 @@ fun AlarmEditorSheet(
                 onCheckedChange = viewModel::onVibrationChanged,
             )
 
+            EditorSwitchRow(
+                label = stringResource(R.string.editor_headphone_only),
+                subtitle = stringResource(R.string.editor_headphone_only_subtitle),
+                checked = uiState.headphoneOnly,
+                onCheckedChange = viewModel::onHeadphoneOnlyChanged,
+            )
+
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
@@ -512,6 +519,7 @@ private fun EditorSwitchRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -521,11 +529,24 @@ private fun EditorSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,

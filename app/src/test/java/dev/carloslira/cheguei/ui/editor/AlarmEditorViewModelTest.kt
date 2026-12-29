@@ -392,4 +392,72 @@ class AlarmEditorViewModelTest {
         assertEquals(200, stepIndexToRadius(-5f))
         assertEquals(5000, stepIndexToRadius(100f))
     }
+
+    @Test
+    fun `onHeadphoneOnlyChanged updates state and saves headphoneOnly true without blocking`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.headphoneOnly)
+
+        viewModel.onLabelChanged("Estação Ana Rosa")
+        viewModel.onHeadphoneOnlyChanged(true)
+        assertTrue(viewModel.uiState.value.headphoneOnly)
+
+        var saved = false
+        viewModel.onSaveClick { saved = true }
+        advanceUntilIdle()
+
+        assertTrue(saved)
+        coVerify(exactly = 1) {
+            alarmRepository.upsert(
+                match {
+                    it.label == "Estação Ana Rosa" && it.headphoneOnly
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `openFor Edit hydrates headphoneOnly and preserves schedule fields on save`() = runTest {
+        val existing = LocationAlarm(
+            id = 15L,
+            label = "Terminal",
+            address = "Av. Jabaquara",
+            latitude = -23.60,
+            longitude = -46.63,
+            radiusMeters = 600,
+            headphoneOnly = true,
+            scheduleEnabled = true,
+            scheduleDaysMask = 0b0111110,
+            scheduleStartMinutes = 420,
+            scheduleEndMinutes = 600,
+            armedBySchedule = true,
+        )
+        coEvery { alarmRepository.getById(15L) } returns existing
+
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Edit(15L))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.headphoneOnly)
+
+        viewModel.onSaveClick { }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            alarmRepository.upsert(
+                match {
+                    it.id == 15L &&
+                        it.headphoneOnly &&
+                        it.scheduleEnabled &&
+                        it.scheduleDaysMask == 0b0111110 &&
+                        it.scheduleStartMinutes == 420 &&
+                        it.scheduleEndMinutes == 600 &&
+                        it.armedBySchedule
+                },
+            )
+        }
+    }
 }
