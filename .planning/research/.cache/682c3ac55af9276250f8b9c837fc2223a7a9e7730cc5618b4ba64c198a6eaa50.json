@@ -1,0 +1,1 @@
+{"content":"AudioManager.getDevices(GET_DEVICES_OUTPUTS) + AudioDeviceCallback detects wired/BT/BLE headphones; MediaPlayer.setPreferredDevice(AudioDeviceInfo) routes playback, and onAudioDevicesRemoved falls back to speaker (setPreferredDevice(null)).","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-12-29T20:33:00.173Z","ttl":86400000,"kind":"web"}

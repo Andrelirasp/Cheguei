@@ -1,145 +1,142 @@
 # Project Research Summary
 
-**Project:** Cheguei
-**Domain:** Offline-First Android Location-Based Commuter Alarm (Kotlin, Jetpack Compose, MapLibre, ForegroundService)
+**Project:** Cheguei (Milestone v1.1 — Fones, Agenda, Auto-Update & Release)
+**Domain:** Offline-first Android Kotlin/Compose Location Alarm App (`AUDIO-01`, `SCHED-01`, `UPD-01`, `REL-01`)
 **Researched:** 2026-12-29
 **Confidence:** MEDIUM
 
 ## Executive Summary
 
-Cheguei is an offline-first, 100% free, ad-free Android commuter alarm built in Kotlin and Jetpack Compose. Unlike legacy GPS alarm apps that rely on Google Maps billing, noisy telemetry dashboards, or Android's `GeofencingClient` (which suffers 2–5 minute Doze and OEM batching delays), experts build reliable transit alarms around an explicit `ForegroundService` (`foregroundServiceType="location"`) driving `FusedLocationProviderClient` with distance-adaptive polling, paired with a zero-billing MapLibre vector map and native `Geocoder`.
+Cheguei v1.1 extends the v1.0 offline-first commuter location alarm with four cohesive capabilities: headphone-only alarm routing with speaker fallback (`AUDIO-01`), recurring weekday/time-window auto-arming (`SCHED-01`), lightweight GitHub Releases in-app self-updating (`UPD-01`), and a fixed-keystore local release publishing pipeline (`REL-01`). Crucially, **zero new third-party Gradle dependencies** are required—every capability is satisfied by standard Android SDK APIs (API 26–36), existing AndroidX libraries (Room `2.8.5`, DataStore `1.3.0`, `core-ktx` `FileProvider`), AGP `9.1.1`, and the `gh` CLI.
 
-The recommended approach centers on a clean single-module (`:app`) architecture with pure Kotlin domain engines (`GeoRadiusCalculator`, `PollingPolicy`, `TriggerValidator`), a `@Singleton MonitorStateHolder` (`StateFlow<MonitorState>`) bridging the background service to `HomeViewModel`, Room + DataStore persistence, and a dedicated lock-screen `AlarmTriggerActivity` launched via `IMPORTANCE_HIGH` `FullScreenIntent` with gradual `USAGE_ALARM` audio fade-in and a sleepy-safe `SlideToDismiss` gesture. All UI copy and visual hierarchy stay calm and commuter-first, hiding raw GPS jitter and surfacing signal warnings only after prolonged loss (>30s).
+The recommended approach preserves Cheguei's strict layer boundaries (`domain/` pure Kotlin, `service/` isolated from `ui.debug/`) and zero-backend philosophy. Audio routing uses `AudioManager.getDevices()`, `MediaPlayer.setPreferredDevice()`, and `AudioDeviceCallback`; scheduling uses pure-Kotlin `ScheduleEvaluator` + `AlarmManager` + `BOOT_COMPLETED` backed by a single non-destructive Room `Migration(1, 2)`; self-updating uses `HttpURLConnection`, `org.json`, `MessageDigest` (SHA-256), and `FileProvider` with a 24-hour DataStore throttle; and release signing uses a gitignored `keystore.properties` + external `.jks` paired with a local `scripts/release.sh` that generates `checksum.txt` and publishes via `gh release create`.
 
-The primary risks are platform-specific: (1) MapLibre `MapView` lifecycle leaks, `SurfaceView` z-order glitches, and gesture conflicts inside Compose's `ModalBottomSheet`; (2) Android 14/15 `ForegroundServiceStartNotAllowedException` and `USE_FULL_SCREEN_INTENT` permission revocation; (3) GPS multipath/tunnel spikes causing premature wake-ups; and (4) aggressive OEM task killers (Xiaomi HyperOS/MIUI, Samsung One UI). These are mitigated by forcing `textureMode(true)` and `requestDisallowInterceptTouchEvent`, enforcing foreground-only service starts, gating triggers on monotonic freshness (`elapsedRealtimeNanos`), accuracy thresholds, and 2 consecutive hits, and guiding users through Play-Store-safe battery and full-screen intent settings.
+Two critical platform risks must be designed around upfront: (1) On **Android 14–16 (API 34–36)**, because Cheguei intentionally omits `ACCESS_BACKGROUND_LOCATION`, starting a `foregroundServiceType="location"` service from a background `BroadcastReceiver` throws `ForegroundServiceStartNotAllowedException` / `SecurityException`—requiring a `try/catch` guard in `LocationServiceController` that falls back to a high-priority tap-to-start notification; and (2) `AlarmAudioController`'s v1.0 `Ringtone` fallback (for HyperOS/MIUI) does not implement `AudioRouting.setPreferredDevice()`, so headphone-only mode must fall back to a bundled `res/raw/` tone played via `MediaPlayer` to prevent speaker leaks on public transit.
 
 ## Key Findings
 
 ### Recommended Stack
 
-The stack is anchored on modern Android tooling (AGP `9.1.1` with built-in Kotlin `2.2.10` and KSP `2.3.16` — omitting `kapt` and `org.jetbrains.kotlin.android`), Jetpack Compose Material 3 Dark Mode, Hilt `2.61` for DI across `Application`, `ViewModel`, and `Service`, Room `2.8.5` + DataStore `1.3.0` for local persistence, and MapLibre Native `13.7.1` + Play Services Location `21.4.0` for zero-cost mapping and adaptive GPS polling. See [STACK.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/STACK.md) for full `libs.versions.toml` and compatibility details.
+Milestone v1.1 requires **no additions to `gradle/libs.versions.toml`**—only `AndroidManifest.xml`, `res/xml/file_paths.xml`, `app/build.gradle.kts` (`signingConfigs.release`), and `scripts/release.sh` configuration updates. See [STACK.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/STACK.md).
 
-**Core technologies:**
-- **AGP `9.1.1` + Built-in Kotlin `2.2.10` + KSP `2.3.16`:** Modern Android build toolchain (requires Gradle `9.3.1+`, JDK `17+`); replaces incompatible `kapt` for Hilt and Room.
-- **Jetpack Compose BOM `2026.12.00` + Hilt `2.61`:** Declarative Material 3 Dark Mode UI and compile-time DI across `HomeViewModel`, `LocationMonitorService`, and `AlarmTriggerActivity`.
-- **Room `2.8.5` + DataStore `1.3.0`:** Offline-first SQLite persistence (`location_alarms`) with reactive `Flow` and non-blocking preference storage.
-- **MapLibre Native `13.7.1` + OpenFreeMap Dark + Native `Geocoder`:** 100% free, zero-API-key vector map rendering true geographic meter circles via `GeoJsonSource` + 64-vertex `Polygon`.
-- **Play Services Location `21.4.0`:** `FusedLocationProviderClient` with `LocationRequest.Builder` inside a `ForegroundService` for deterministic commuter polling.
+**Core platform & existing technologies:**
+- **`AudioManager` + `AudioDeviceCallback` + `MediaPlayer.setPreferredDevice()` (API 24/28+):** Enumerates wired, USB-C, Bluetooth A2DP, and BLE Audio (`API 31+`) sinks and clears routing (`null`) immediately on disconnect.
+- **`AlarmManager` + `RECEIVE_BOOT_COMPLETED` + `java.time` (API 26+):** Schedules exact/windowed commute boundaries and restores them after reboot; `WorkManager` is avoided due to its 15-minute minimum period and Doze deferral.
+- **Room `2.8.5` (`Migration(1, 2)`):** Single schema bump (`version = 1 → 2`) persisting `headphone_only` and schedule columns while preserving existing v1.0 user alarms.
+- **`HttpURLConnection` + `org.json` + `MessageDigest` (`SHA-256`) + `FileProvider`:** Zero-dependency GitHub `releases/latest` check (throttled via existing `PreferencesDataStore`), streaming APK download to `cacheDir/updates/`, checksum validation, and Android 8+ `canRequestPackageInstalls()` handoff.
+- **AGP `9.1.1` `signingConfigs` + `sha256sum` + `gh` CLI:** Fixed external `.jks` signing identity and reproducible local release script (`scripts/release.sh`).
 
 ### Expected Features
 
-Users expect reliable background tracking, map pin placement with readable addresses, adjustable radius, `ENTER`/`EXIT` modes, quick toggles for saved stops, lock-screen wake-up over Silent/DND, and OEM battery guidance. Cheguei differentiates through humanized copy, a calm monitoring card, a single-modal map editor, adaptive battery-saving polling, anti-false-trigger hysteresis, sleepy-safe `SlideToDismiss`, and gradual audio fade-in. See [FEATURES.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/FEATURES.md) for the full matrix.
+See [FEATURES.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/FEATURES.md) for full prioritization and anti-feature analysis.
 
 **Must have (table stakes):**
-- Map pin placement with native `Geocoder` reverse geocoding (with offline fallback) and adjustable geographic radius (200m–5000m).
-- Saved alarms list with one-tap toggle, `ENTER` (*"Avise ao chegar"*) / `EXIT` (*"Avise ao sair"*) modes, and persistent monitoring notification.
-- Reliable `ForegroundService` background tracking, lock-screen `AlarmTriggerActivity` (`FullScreenIntent`), `USAGE_ALARM` DND/silent override + vibration, and OEM battery optimization guidance.
+- **`AUDIO-01`:** Per-alarm `headphoneOnly` toggle in `AlarmEditorSheet`, wired + Bluetooth (A2DP / BLE / USB-C) detection, and automatic speaker fallback via `AudioDeviceCallback` if headphones disconnect mid-alarm.
+- **`SCHED-01`:** Weekday bitmask + start/end time-window picker, automatic arm/disarm at window boundaries, and `BOOT_COMPLETED` schedule restoration.
+- **`UPD-01`:** 24h-throttled GitHub `releases/latest` check + manual check button, streaming download progress, mandatory SHA-256 verification against `checksum.txt`, and `canRequestPackageInstalls()` + `FileProvider` install flow.
+- **`REL-01`:** Fixed external `.jks` keystore (`keystore.properties` gitignored) and local `scripts/release.sh` producing signed `.apk` + `checksum.txt` via `gh release create`.
 
-**Should have (competitive differentiators):**
-- Humanized nickname-first hierarchy, calm active monitoring card (hiding raw telemetry), and single `ModalBottomSheet` map editor.
-- Adaptive distance-based `PollingPolicy` (>5km, 1–5km, <1km) and `TriggerValidator` (accuracy gate + 2 consecutive hits).
-- Sleepy-safe `SlideToDismiss`, 5–8s gradual audio fade-in, 100% free/zero-API-key stack, and `BuildConfig.DEBUG` route simulator.
+**Should have (differentiators):**
+- Reassurance copy in `AlarmEditorSheet` (*"Tocará só nos fones; se desconectar, usa o alto-falante"*) and gentle 6s fade-in preserved on speaker fallback.
+- Humanized schedule presets (*Seg–Sex*, *Fins de semana*), compact `HomeScreen` schedule badges, and manual-override respect so stopping an alarm mid-window does not immediately re-arm.
+- Non-blocking, dismissible `HomeScreen` update banner (never a startup modal).
 
-**Defer (v1.x / v2+):**
-- Headphone-only routing with speaker fallback and native `Geocoder` text search (v1.x).
-- Recurring weekday/time schedules, subway tunnel dead-reckoning, and custom ringtone picker (v2+).
-- *Explicit anti-features:* `GeofencingClient`, `ACCESS_BACKGROUND_LOCATION` in MVP, Google Maps/Places API, user accounts, ads.
+**Defer (v2+):**
+- Dead-reckoning / tunnel trajectory estimation (`LOC-V2-01`).
+- Multi-stop / chained transfer alarms and time-based failsafe backup timers.
 
 ### Architecture Approach
 
-A single `:app` Gradle module organized by feature and layer (`di/`, `data/`, `domain/`, `service/`, `alarm/`, `ui/`) keeps build times fast while isolating pure Kotlin geo/polling logic from Android framework classes for 100% JVM unit testability. See [ARCHITECTURE.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/ARCHITECTURE.md) for component diagrams and data flows.
+The v1.1 architecture extends Cheguei's existing `ui/` → `service/` & `data/` → `domain/` layering without introducing new modules or breaking `service/` vs `ui.debug/` isolation. See [ARCHITECTURE.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/ARCHITECTURE.md).
 
 **Major components:**
-1. **`AlarmRepository` (Room + DataStore):** Single source of truth for saved alarms and active alarm ID, surviving process death.
-2. **`MonitorStateHolder` (`@Singleton StateFlow<MonitorState>`):** Unidirectional reactive bridge between `LocationMonitorService` and `HomeViewModel` (replaces deprecated `LocalBroadcastManager` and `IBinder` boilerplate).
-3. **`LocationMonitorService` + `PollingPolicy` + `TriggerValidator` + `GeoRadiusCalculator`:** `START_STICKY` `ForegroundService` (`foregroundServiceType="location"`) that computes Haversine distance, scales `LocationRequest` priority/intervals, validates fixes, and fires `FullScreenIntent` notifications.
-4. **`AlarmEditorSheet` + `MapLibreEditorView`:** `ModalBottomSheet` hosting `MapView` with lifecycle forwarding, touch interception, and 64-vertex GeoJSON polygon updates.
-5. **`AlarmTriggerActivity` + `AlarmAudioController` + `SlideToDismiss`:** Dedicated lock-screen activity with `USAGE_ALARM` volume ramp and rhythmic `VibratorManager` waveform.
+1. **`LocationAlarm` & `ScheduleEvaluator` (`domain/`):** Pure-Kotlin model extensions (`headphoneOnly`, schedule bitmask/minutes) and JVM-testable window/next-transition math.
+2. **`ChegueiDatabase` (`version = 2`) & `PreferencesDataStore` (`data/local/`):** Explicit `MIGRATION_1_2` (`2.json` exported) plus DataStore keys for `headphoneOnlyDefault`, `lastUpdateCheckEpochMs`, and `dismissedUpdateVersion`.
+3. **`AlarmAudioController` (`service/`):** Manages `MediaPlayer.setPreferredDevice()` (API 28+ guarded) and `AudioDeviceCallback` lifecycle (`register` on start, `unregister` on stop).
+4. **`ScheduleCoordinator` & `AlarmScheduleReceiver` (`service/`):** Registers `AlarmManager` transitions, handles `BOOT_COMPLETED` / `TIME_CHANGED` via `goAsync()`, and delegates to `LocationServiceController` with Android 14+ background FGS protection.
+5. **`UpdateChecker` & `ApkDownloader` (`data/update/`):** Queries GitHub `releases/latest`, streams APK to `cacheDir/updates/`, and verifies SHA-256 before `HomeScreen` launches `FileProvider` install.
 
 ### Critical Pitfalls
 
-See [PITFALLS.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/PITFALLS.md) for the complete 9-pitfall catalog, verification checklist, and recovery costs.
+See [PITFALLS.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/PITFALLS.md) for the complete checklist and phase mapping.
 
-1. **MapLibre `MapView` Lifecycle Leak, `SurfaceView` Glitch & Gesture Conflict in `ModalBottomSheet`:** Always initialize `MapLibre.getInstance(this)` in `Application.onCreate()`, set `.textureMode(true)` on `MapLibreMapOptions`, tear down `MapView` in `DisposableEffect.onDispose`, and attach an `OnTouchListener` calling `requestDisallowInterceptTouchEvent(true)` (with `sheetGesturesEnabled = false`).
-2. **`CircleLayer` Screen-Pixel Trap & `Geocoder` Offline Hang:** Never use `CircleLayer` for alarm radius; update an existing `GeoJsonSource` with a 64-vertex spherical `Polygon`. Wrap `Geocoder` in `Dispatchers.IO` + `withTimeoutOrNull(3_000L)` and fall back gracefully offline.
-3. **Android 14/15 `ForegroundServiceStartNotAllowedException`:** Start `LocationMonitorService` only from foreground UI actions after verifying `ACCESS_FINE_LOCATION`, call `startForeground(..., FOREGROUND_SERVICE_TYPE_LOCATION)` immediately in `onStartCommand()`, and catch `ForegroundServiceStartNotAllowedException` cleanly.
-4. **GPS Jumps, Stale Fixes & Tunnel False Triggers:** Reject fixes using monotonic `elapsedRealtimeNanos` (>15s), enforce `accuracy <= 100f && accuracy <= radiusMeters / 2f`, require 2 consecutive hits, and sanity-check impossible speeds (>70 m/s).
-5. **Android 14/15 `USE_FULL_SCREEN_INTENT` Revocation, Audio Trap & OEM Killers:** Check `NotificationManager.canUseFullScreenIntent()` and link to `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`; call `setSound(null, null)` on the alarm `NotificationChannel` so `AlarmAudioController` (`USAGE_ALARM` + `AUDIOFOCUS_GAIN_TRANSIENT`) controls fade-in without double-chime; use Play-safe `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` with OEM-specific guidance.
+1. **`USAGE_ALARM` Speaker Override & `Ringtone` Fallback (`AUDIO-01`):** `Ringtone` has no `setPreferredDevice()` API. Never use `Ringtone` fallback when `headphoneOnly = true`; fall back to a bundled `res/raw/` alarm tone via `MediaPlayer` and unregister `AudioDeviceCallback` in `stop()`.
+2. **`ForegroundServiceStartNotAllowedException` on API 34–36 (`SCHED-01`):** Without `ACCESS_BACKGROUND_LOCATION`, starting `foregroundServiceType="location"` from a background `BroadcastReceiver` throws `ForegroundServiceStartNotAllowedException` / `SecurityException`. Catch in `LocationServiceController` and post a high-priority tap-to-start notification via `MonitoringNotificationHelper`.
+3. **`SCHEDULE_EXACT_ALARM` Denied by Default on API 33–36 (`SCHED-01`):** Always guard `setExactAndAllowWhileIdle()` with `canScheduleExactAlarms()` (or use `setAndAllowWhileIdle()` / Just-in-Time `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` prompt) to avoid `SecurityException`.
+4. **Destructive Room Migration (`SCHED-01`):** Never use `fallbackToDestructiveMigration()`; write explicit `MIGRATION_1_2` and verify existing v1.0 alarms survive upgrade.
+5. **Keystore Mismatch & Unverified Update APKs (`REL-01` + `UPD-01`):** Changing signing keys causes `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Lock a single external `.jks` early, verify SHA-256 against `checksum.txt` before `FileProvider` handoff, and handle `canRequestPackageInstalls()` `ON_RESUME` return.
 
 ## Implications for Roadmap
 
-Based on the bottom-up dependency chain in [ARCHITECTURE.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/ARCHITECTURE.md) and the pitfall-to-phase mapping in [PITFALLS.md](file:///home/carloslira/Projetos/Cheguei/.planning/research/PITFALLS.md), a **4-phase roadmap** is recommended:
+Based on dependencies across the four research tracks, a **4-phase structure** is recommended:
 
-### Phase 1: Foundation, Persistence & Reactive Home
-**Rationale:** Every upper layer (`AlarmEditorSheet`, `LocationMonitorService`, `AlarmTriggerActivity`) reads/writes `LocationAlarm` via `AlarmRepository` and observes `MonitorStateHolder`. Establishing AGP 9.1.1 + KSP + Hilt + Room + Material 3 Dark Mode first prevents throwaway wiring.
-**Delivers:** `ChegueiApp` (`MapLibre.getInstance(this)`), Gradle version catalog (`libs.versions.toml`), Room (`AlarmEntity`, `AlarmDao`), DataStore, `AlarmRepository`, `MonitorStateHolder`, `HomeViewModel`, and `HomeScreen` (calm active card, saved alarms list with toggles, `+` FAB).
-**Addresses:** Saved alarms list with quick toggle, humanized nickname-first hierarchy, calm active monitoring card.
-**Avoids:** `kapt` / `kotlin-android` AGP 9 plugin conflicts; `LocalBroadcastManager` / `IBinder` coupling.
+### Phase 1: Release Signing & Publish Foundation (`REL-01`)
+**Rationale:** `UPD-01` cannot be tested end-to-end without two APKs signed by the same fixed release keystore and a matching `checksum.txt` asset. Establishing `signingConfigs.release` and `scripts/release.sh` first also ensures R8/ProGuard behavior is validated throughout v1.1.
+**Delivers:** External `.jks` setup, gitignored `keystore.properties`, guarded `signingConfigs.release` in `app/build.gradle.kts`, and `scripts/release.sh` (`./gradlew assembleRelease`, `apksigner` check, `sha256sum`, `gh release create`).
+**Addresses:** `REL-01` (fixed keystore + reproducible local publish script).
+**Avoids:** Keystore signing mismatch (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) and accidental `.jks` commits.
 
-### Phase 2: Modal Map Editor & Geo Math
-**Rationale:** Depends only on Phase 1's `AlarmRepository` and `LocationAlarm` model, and produces `GeoRadiusCalculator` which is directly reused by Phase 3's `LocationMonitorService`.
-**Delivers:** Pure Kotlin `GeoRadiusCalculator` (Haversine + 64-vertex spherical GeoJSON `Polygon`), `MapLibreEditorView` (`textureMode(true)`, `LifecycleEventObserver` + `DisposableEffect`, `requestDisallowInterceptTouchEvent`), `GeocoderHelper` (API 33+ async + timeout fallback), and `AlarmEditorSheet` (`ModalBottomSheet` with radius slider 200m–5000m, `Ao chegar`/`Ao sair` chips, gradual sound/vibration toggles).
-**Uses:** MapLibre Native `13.7.1`, OpenFreeMap Dark style, native `Geocoder`.
-**Implements:** `domain/geo/` and `ui/editor/`.
-**Avoids:** `MapView` GL leaks and `SurfaceView` clipping; `ModalBottomSheet` stealing vertical map pans; `CircleLayer` pixel-radius bug; offline `Geocoder` hangs.
+### Phase 2: Schema Migration v1→v2 & Headphone Audio Routing (`AUDIO-01` + `SCHED-01` Schema)
+**Rationale:** Both `AUDIO-01` and `SCHED-01` extend `LocationAlarm` and `AlarmEntity`. Combining them into a single Room `MIGRATION_1_2` avoids redundant schema bumps, while `AUDIO-01` is self-contained in `AlarmAudioController` and `AlarmEditorSheet`.
+**Delivers:** `LocationAlarm` / `AlarmEntity` updates, `ChegueiDatabase` `version = 2` + `MIGRATION_1_2` + `2.json` schema + migration test, `AlarmAudioController` headphone routing (`AudioDeviceInfo` + `setPreferredDevice` + `AudioDeviceCallback` fallback + bundled `res/raw/` fallback), and `AlarmEditorSheet` `headphoneOnly` toggle.
+**Uses:** `AudioManager`, `AudioDeviceCallback`, `MediaPlayer.setPreferredDevice()` (API 28+), Room `2.8.5`.
+**Avoids:** `Ringtone` speaker leak in headphone-only mode and destructive Room migration.
 
-### Phase 3: Adaptive Background Location Engine
-**Rationale:** Plugs directly into Phase 1's `MonitorStateHolder` and `AlarmRepository`, and reuses Phase 2's `GeoRadiusCalculator.distanceMeters()`.
-**Delivers:** Pure Kotlin `PollingPolicy` and `TriggerValidator` (with full JVM unit tests), `LocationMonitorService` (`foregroundServiceType="location"`, `START_STICKY`), `MonitorNotificationFactory` (persistent monitoring notification), runtime permission flow (`ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`), and `BatteryOptimizationCard` (OEM-aware guidance).
-**Addresses:** Reliable background monitoring, adaptive distance-based polling, anti-false-trigger validation, persistent notification, OEM battery optimization guidance.
-**Avoids:** `GeofencingClient` Doze delays; `ForegroundServiceStartNotAllowedException`; stale `location.time` / multipath GPS false triggers; Play Store `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` rejection.
+### Phase 3: Recurring Commute Schedules (`SCHED-01`)
+**Rationale:** Depends on Phase 2's Room v2 schema and extends v1.0's `LocationServiceController` and `AlarmEditorSheet`. Separating the pure-Kotlin `ScheduleEvaluator` from Android `AlarmManager` / `BroadcastReceiver` mechanics keeps business logic fast to test.
+**Delivers:** Pure-Kotlin `ScheduleEvaluator` + JVM unit tests, `ScheduleCoordinator`, `AlarmScheduleReceiver` (`TRANSITION`, `BOOT_COMPLETED`, `TIME_CHANGED`), Android 14+ `LocationServiceController` / `MonitoringNotificationHelper` tap-to-start fallback, manual-override respect, and `AlarmEditorSheet` / `HomeScreen` schedule UI.
+**Uses:** `AlarmManager`, `java.time`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM` guard.
+**Avoids:** `ForegroundServiceStartNotAllowedException` on API 34–36 and `SCHEDULE_EXACT_ALARM` `SecurityException`.
 
-### Phase 4: Lock-Screen Trigger, Audio & Debug Simulator
-**Rationale:** Completes the end-to-end trigger sink from Phase 3's `TriggerValidator` and enables deterministic full-route verification without riding transit.
-**Delivers:** `AlarmTriggerActivity` (`showWhenLocked`, `turnScreenOn`, `FLAG_KEEP_SCREEN_ON`), `SlideToDismiss` gesture, `AlarmAudioController` (`USAGE_ALARM`, `AUDIOFOCUS_GAIN_TRANSIENT`, 5–8s `0.1f -> 1.0f` fade-in, `VibratorManager` waveform), `IMPORTANCE_HIGH` `FullScreenIntent` (`MODE_BACKGROUND_ACTIVITY_START_ALLOWED`, `setSound(null, null)` channel) + `canUseFullScreenIntent()` check, and `BuildConfig.DEBUG` `MockRouteSimulator`.
-**Addresses:** Lock-screen full-screen alarm, silent/DND audio override + vibration, sleepy-safe `SlideToDismiss`, gradual fade-in, debug route simulator.
-**Avoids:** Android 14/15 `FullScreenIntent` silent degradation; double-chime notification channel conflict; accidental groggy-tap dismissal; exported component / debug-leak security mistakes.
+### Phase 4: GitHub Releases In-App Auto-Update (`UPD-01`)
+**Rationale:** Depends on Phase 1 (`REL-01` fixed keystore + `checksum.txt` release artifacts) and touches `HomeViewModel` / `HomeScreen` after Phase 3's schedule badges are in place.
+**Delivers:** `UpdateChecker` (24h `PreferencesDataStore` throttle + manual check), `ApkDownloader` (`cacheDir/updates/` + SHA-256 verification + startup cleanup), `FileProvider` (`file_paths.xml`, `REQUEST_INSTALL_PACKAGES`), `HomeScreen` non-blocking update banner/progress/install flow, and end-to-end signed upgrade verification.
+**Uses:** `HttpURLConnection`, `org.json`, `MessageDigest`, `FileProvider`, `PreferencesDataStore`.
+**Avoids:** `FileUriExposedException`, GitHub 60 req/hr rate-limit exhaustion, and unverified/corrupted APK installs.
 
 ### Phase Ordering Rationale
 
-- **Bottom-up dependency flow:** Persistence & state bridge (Phase 1) → Geo math & alarm creation (Phase 2) → Background tracking & validation (Phase 3) → Lock-screen alarm output & simulation (Phase 4).
-- **Zero wasted code:** `GeoRadiusCalculator` built in Phase 2 is immediately consumed by Phase 3; `MonitorStateHolder` built in Phase 1 is populated by Phase 3 and transitioned to `Triggered` in Phase 4.
-- **Testability early:** Pure Kotlin `GeoRadiusCalculator`, `PollingPolicy`, and `TriggerValidator` can be unit-tested on the JVM with JUnit/MockK/Turbine before physical device testing.
+- **`REL-01` first** unblocks real signed-APK upgrade testing for `UPD-01` and catches R8/signing issues early.
+- **Unified Room `MIGRATION_1_2` in Phase 2** prevents maintaining an intermediate v2 schema solely for `headphone_only`.
+- **`SCHED-01` before `UPD-01`** completes all `AlarmEntity` and `HomeScreen` alarm-card changes before adding the `HomeScreen` update banner and cutting the v1.1 release.
 
 ### Research Flags
 
-Phases likely needing deeper research/verification during planning:
-- **Phase 2 (Modal Map Editor & Geo Math):** Complex Compose-to-View interop (`MapView` `textureMode(true)` inside Material 3 `ModalBottomSheet` with `sheetGesturesEnabled = false`) and API 33+ `GeocodeListener` behavior.
-- **Phase 3 (Adaptive Background Location Engine):** Android 14/15 `FOREGROUND_SERVICE_LOCATION` runtime permission/start constraints and exact OEM battery-settings intents.
-- **Phase 4 (Lock-Screen Trigger, Audio & Debug Simulator):** Android 14/15 `canUseFullScreenIntent()` + `ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED` flags and OEM `USAGE_ALARM` audio focus/routing quirks.
+Phases likely needing deeper research/device validation during planning:
+- **Phase 2 (`AUDIO-01`):** Physical device verification on HyperOS/MIUI/One UI for whether `USAGE_ALARM + MediaPlayer.setPreferredDevice(headphone)` strictly suppresses speaker dual-output, and selecting/bundling a clean `res/raw/` fallback tone.
+- **Phase 3 (`SCHED-01`):** Exact UX and permission contract for `AlarmManager` (`setAndAllowWhileIdle` vs `setExactAndAllowWhileIdle` + `canScheduleExactAlarms()`) and Android 14+ background FGS notification fallback.
 
 Phases with standard patterns (skip `research-phase`):
-- **Phase 1 (Foundation, Persistence & Reactive Home):** Well-documented standard Hilt, Room, DataStore, and Material 3 Compose patterns.
+- **Phase 1 (`REL-01`):** Standard AGP `signingConfigs` Kotlin DSL + `sha256sum` + `gh release create`.
+- **Phase 4 (`UPD-01`):** Well-documented `HttpURLConnection`, `MessageDigest`, `FileProvider`, and `canRequestPackageInstalls()` patterns.
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | MEDIUM | External library versions (AGP `9.1.1`, Hilt `2.61`, Room `2.8.5`, MapLibre `13.7.1`) verified via Context7 & official Android/Maven docs; AGP 9.x + KSP 2.3.x compatibility should be verified on first Gradle sync. |
-| Features | MEDIUM | Competitor landscape and OEM battery pain points verified via web search; product scope and UX tone locked in `PROJECT.md`. |
-| Architecture | MEDIUM | Verified against Context7 MapLibre Native & Hilt docs plus Android 14/15 FGS/FSI guidelines. |
-| Pitfalls | HIGH | Specific failure modes (`SurfaceView` in `ModalBottomSheet`, `CircleLayer` vs GeoJSON, `ForegroundServiceStartNotAllowedException`, `USE_FULL_SCREEN_INTENT`, `elapsedRealtimeNanos`) are well-documented Android/MapLibre behaviors. |
+| Stack | MEDIUM | Verified against existing `app/build.gradle.kts`, Room `2.8.5` Context7 docs, and Android SDK API 26–36 docs; zero new dependencies. |
+| Features | MEDIUM | Scoped cleanly to `AUDIO-01`, `SCHED-01`, `UPD-01`, `REL-01` with clear anti-features and v2+ deferrals. |
+| Architecture | MEDIUM | Directly grounded in Cheguei's existing `domain/` / `data/` / `service/` / `ui/` classes (`AlarmAudioController`, `ChegueiDatabase`, `LocationServiceController`). |
+| Pitfalls | MEDIUM | Critical Android 14–16 `location` FGS, `SCHEDULE_EXACT_ALARM`, `Ringtone` `AudioRouting`, and signing-key traps identified with concrete mitigations. |
 
 **Overall confidence:** MEDIUM
 
 ### Gaps to Address
 
-- **AGP `9.1.1` + Hilt `2.61` + KSP `2.3.16` Gradle Sync:** Verify exact plugin/dependency resolution in the local Android Studio/Gradle environment during Phase 1 setup.
-- **Physical OEM Device Validation:** Emulators do not reproduce Xiaomi HyperOS/MIUI or Samsung One UI background killing, nor `USE_FULL_SCREEN_INTENT` revocation on Play-installed builds; validate Phases 3 & 4 on physical hardware.
-- **MapLibre `textureMode(true)` Performance in `ModalBottomSheet`:** Confirm smooth frame pacing and zero memory leaks across repeated sheet open/close cycles in Phase 2.
-- **Bluetooth Earbud `USAGE_ALARM` Routing:** OEMs differ on routing `USAGE_ALARM` to speaker vs Bluetooth; verify behavior during Phase 4 physical testing (speaker-fallback/headphone-only mode remains scoped for v1.x).
+- **OEM Dual-Output Behavior (`AUDIO-01`):** Some OEMs (HyperOS/MIUI/One UI) may still route `USAGE_ALARM` to the speaker alongside headphones even with `setPreferredDevice()`. Validate on the target physical device during Phase 2; if dual-routing occurs, evaluate `USAGE_MEDIA` with explicit alarm-stream volume handling for `headphoneOnly = true`.
+- **Exact vs. Inexact `AlarmManager` Policy (`SCHED-01`):** Decide during Phase 3 planning whether to use `setAndAllowWhileIdle()` (zero extra permission, ~1–5 min window variance) or `setExactAndAllowWhileIdle()` with a Just-in-Time `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` prompt.
+- **GitHub Repository Slug (`UPD-01`):** Confirm the exact `owner/repo` string in `BuildConfig` / `UpdateChecker` before cutting the first `REL-01` release.
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- `PROJECT.md` — Cheguei product vision, zero-billing constraints, humanized UX philosophy, and 4-phase scope
-- Context7 `/maplibre/maplibre-native` — `MapView` lifecycle, `textureMode`, `GeoJsonSource.setGeoJson()`, `FillLayer`/`LineLayer`
-- Context7 `/websites/dagger_dev_hilt` — Hilt `2.61` Gradle, KSP, and `@AndroidEntryPoint` `Service` setup
+- Existing Cheguei codebase (`app/build.gradle.kts`, `AndroidManifest.xml`, `AlarmAudioController.kt`, `ChegueiDatabase.kt`, `LocationServiceController.kt`, `LocationMonitorService.kt`, `HomeViewModel.kt`, `AlarmEditorViewModel.kt`)
+- Context7 `/websites/developer_android_training_data-storage_room` — `@AutoMigration`, `Migration(1, 2)`, `exportSchema = true`
 
 ### Secondary (MEDIUM confidence)
-- Official Android Developers (`developer.android.com`) — AGP `9.1.1` built-in Kotlin, Gradle `9.3.1`, Compose BOM `2026.12.00`, Room `2.8.5`, DataStore `1.3.0`, `FOREGROUND_SERVICE_LOCATION`, `USE_FULL_SCREEN_INTENT`, `Geocoder.GeocodeListener`
-- Maven Central / GitHub Releases — KSP `2.3.16`, Coroutines `1.11.0`, MockK `1.14.13`, Turbine `1.2.1`
-- Competitor & OEM power-management analysis (*Wake Me There*, *Don't Miss the Stop*, *Naplarm*, *DontKillMyApp*)
+- Android Developers (`developer.android.com`) — `AudioManager.getDevices`, `AudioDeviceCallback`, `MediaPlayer.setPreferredDevice`, `AudioDeviceInfo` API levels
+- Android Developers (`developer.android.com`) — Android 14–16 background `location` `ForegroundService` restrictions, `SCHEDULE_EXACT_ALARM`, `ACTION_BOOT_COMPLETED`
+- Android Developers (`developer.android.com`) — `FileProvider`, `REQUEST_INSTALL_PACKAGES`, `canRequestPackageInstalls()`, `Intent.ACTION_VIEW`, AGP `signingConfigs`, `INSTALL_FAILED_UPDATE_INCOMPATIBLE`
 
 ---
 *Research completed: 2026-12-29*

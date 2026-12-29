@@ -1,311 +1,247 @@
-# Pitfalls Research
+# Pitfalls Research: Cheguei v1.1 (AUDIO-01, SCHED-01, UPD-01, REL-01)
 
-**Domain:** Android Location-Based Alarm App (Kotlin, Jetpack Compose, MapLibre, ForegroundService, FullScreenIntent)
+**Domain:** Android Location-Based Alarm App — Adding Headphone Audio Routing, Recurring Schedules, In-App APK Auto-Update, and Signed Release Pipeline to an existing `ForegroundService` + Room + Hilt app (Android 8–16 / HyperOS / MIUI / One UI)
 **Researched:** 2026-12-29
-**Confidence:** HIGH
+**Confidence:** MEDIUM (verified against current Android 14–16 platform docs, AudioRouting/MediaPlayer behavior, and Cheguei's existing codebase)
+
+---
 
 ## Critical Pitfalls
 
-### Pitfall 1: MapLibre `MapView` Lifecycle Leak & `SurfaceView` Z-Order Glitch Inside `ModalBottomSheet`
+### Pitfall 1: `USAGE_ALARM` Speaker Override & `Ringtone` Fallback Breaking Headphone-Only Mode (`AUDIO-01`)
 
 **What goes wrong:**
-1. **Native GL memory leak / crash:** When `MapView` is hosted inside a Compose `ModalBottomSheet`, the sheet opens and closes while the parent `Activity` remains `RESUMED`. Developers who only wire `LifecycleEventObserver` to `LocalLifecycleOwner.current` never call `mapView.onStop()` or `mapView.onDestroy()` when the sheet is dismissed, leaking native OpenGL textures and `FileSource` connections on every open/close cycle until an `OutOfMemoryError` or native crash occurs.
-2. **Sheet animation clipping / black-box artifact:** By default, `MapView` renders onto a `SurfaceView`, which punches a hole through the window hierarchy. Inside a `ModalBottomSheet` (which renders in a separate `Dialog` window with rounded top corners and slide-in/slide-out animations), `SurfaceView` lags behind the sheet translation, bleeds over rounded corners, or renders as a black rectangle during transitions.
-3. **Initialization crash:** Calling `MapView(context)` before `MapLibre.getInstance(context)` runs throws an immediate runtime exception.
+On Android, `AudioAttributes.USAGE_ALARM` is routed by the system audio policy to the **built-in speaker** (or both speaker and headphones simultaneously on some OEMs like HyperOS/MIUI/One UI) so users don't miss alarms. Even more critically for Cheguei: `AlarmAudioController` currently falls back to `RingtoneManager.getRingtone()` when `MediaPlayer.setDataSource()` hits a `SecurityException` on HyperOS/MIUI (`4101c97`). Unlike `MediaPlayer` and `AudioTrack`, **`Ringtone` does not implement `AudioRouting` and has no `setPreferredDevice()` method**. If headphone-only mode triggers the `Ringtone` fallback, the alarm blasts out of the phone's loudspeaker on a crowded bus or train.
 
 **Why it happens:**
-`MapView` was designed for `Activity`/`Fragment` lifecycles, not transient Compose overlays (`ModalBottomSheet`), and defaults to `SurfaceView` for raw performance.
+Developers assume `USAGE_ALARM` automatically respects connected Bluetooth/wired headphones like `USAGE_MEDIA` does, or they only check `AudioManager.isBluetoothA2dpOn()` (deprecated) and forget LE Audio (`TYPE_BLE_HEADSET`), USB-C headsets (`TYPE_USB_HEADSET`), and the `Ringtone` API limitation.
 
 **How to avoid:**
-- Call `MapLibre.getInstance(this)` in `Application.onCreate()` (Phase 1/2).
-- Configure `MapView` with `MapLibreMapOptions.createFromAttributes(context).textureMode(true)` so it uses `TextureView`, which composites cleanly inside `ModalBottomSheet` animations and rounded corners.
-- Combine `LifecycleEventObserver` (handling `ON_START`, `ON_RESUME`, `ON_PAUSE`, `ON_STOP` for app backgrounding) with `DisposableEffect(mapView)` (`onDispose { mapView.onPause(); mapView.onStop(); mapView.onDestroy() }`) so dismissal of the sheet deterministically tears down the native map.
-- Forward `onLowMemory()` via `ComponentCallbacks2` if needed, or keep `MapView` scoped strictly to the sheet's composition.
+1. **Query all headphone device types via `AudioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)`:**
+   Check for `TYPE_BLUETOOTH_A2DP`, `TYPE_BLE_HEADSET`, `TYPE_WIRED_HEADSET`, `TYPE_WIRED_HEADPHONES`, and `TYPE_USB_HEADSET` (avoid `BLUETOOTH_CONNECT` permission unless reading device names from `BluetoothAdapter`—`AudioManager.getDevices()` does not require it).
+2. **Use `MediaPlayer.setPreferredDevice(headphoneDevice)` (or `AudioTrack.setPreferredDevice()`):**
+   When headphone-only mode is active and a headphone `AudioDeviceInfo` is present, call `mediaPlayer.setPreferredDevice(device)`. Note that if `MediaPlayer` fails with `SecurityException` on a system alarm URI, fall back to a **bundled raw resource** (`R.raw.alarm_tone` via `MediaPlayer.create()` / `AssetFileDescriptor`) rather than `Ringtone`, so `setPreferredDevice()` remains available.
+3. **Register `AudioDeviceCallback` for live disconnect fallback:**
+   Register `audioManager.registerAudioDeviceCallback(...)` during active playback. In `onAudioDevicesRemoved()`, re-check `getConnectedHeadphoneDevice()`. If `null`, immediately call `mediaPlayer.setPreferredDevice(null)` so `USAGE_ALARM` seamlessly routes back to the built-in speaker instead of playing into a dead sink. Unregister the callback in `AlarmAudioController.stop()`.
+4. **Verify OEM dual-routing behavior:**
+   On some MIUI/HyperOS/One UI builds, `USAGE_ALARM` still leaks to speaker even with `setPreferredDevice()` unless `USAGE_MEDIA` (with alarm-level volume management) or explicit `setPreferredDevice(headphone)` is verified on a physical device. Test both `USAGE_ALARM + setPreferredDevice` and disconnect fallback on the physical test device.
 
 **Warning signs:**
-- Opening and closing the map editor 5–10 times causes noticeable frame drops, growing native heap in Android Studio Profiler, or `GLThread` crashes.
-- Black rectangle or map content bleeding outside the bottom sheet's rounded corners during slide animation.
+- Alarm audio plays through the phone speaker while Bluetooth earbuds are connected.
+- Unplugging wired headphones or turning off Bluetooth earbuds mid-alarm causes silence instead of speaker playback.
+- `Ringtone` fallback path is hit on HyperOS/MIUI and ignores `setPreferredDevice`.
 
 **Phase to address:**
-Phase 2 (Modal Editor + MapLibre)
+Phase 1 of v1.1 (`AUDIO-01` — Headphone Routing & Fallback).
 
 ---
 
-### Pitfall 2: `ModalBottomSheet` Stealing Vertical Map Pan Gestures
+### Pitfall 2: `ForegroundServiceStartNotAllowedException` When Starting `LocationMonitorService` from Background Schedules (`SCHED-01`)
 
 **What goes wrong:**
-When the user drags downward or upward on the embedded MapLibre `MapView` to pan the map, the `ModalBottomSheet` intercepts the vertical drag and collapses/dismisses the sheet instead of panning the map.
+Cheguei's `AndroidManifest.xml` intentionally omits `ACCESS_BACKGROUND_LOCATION` and declares `LocationMonitorService` with `android:foregroundServiceType="location"`. On **Android 14–16 (API 34–36)**, attempting to start a `location` ForegroundService from a background `AlarmManager` `BroadcastReceiver`, `WorkManager` worker, or `BOOT_COMPLETED` receiver throws **`ForegroundServiceStartNotAllowedException`** or **`SecurityException`**. Even `AlarmManager.setAlarmClock()` does **not** bypass Android 14+'s "while-in-use" permission check for `location` ForegroundServices when no Activity is visible and `ACCESS_BACKGROUND_LOCATION` is not granted.
 
 **Why it happens:**
-Compose's `ModalBottomSheet` wraps its content in a `draggable` / `nestedScroll` pointer-input handler. Because `MapView` is an Android `View` hosted inside `AndroidView`, Compose's parent gesture detector can intercept vertical pointer movement before `MapView`'s `MapGestureDetector` consumes it.
+In v1.0, `LocationServiceController.syncMonitoring(true)` is always called while `MainActivity` is visible in the foreground, so `ACCESS_FINE_LOCATION` ("while-in-use") satisfies the OS check. When `SCHED-01` adds background auto-arming via `AlarmManager` or `WorkManager`, the app process wakes up in the background without a visible Activity, and Android 14+ treats `ACCESS_FINE_LOCATION` as revoked in the background.
 
 **How to avoid:**
-- Attach a touch listener on `MapView` inside `AndroidView`'s `factory` that calls `v.parent?.requestDisallowInterceptTouchEvent(true)` on `MotionEvent.ACTION_DOWN` and `MotionEvent.ACTION_MOVE`, and `false` on `ACTION_UP` / `ACTION_CANCEL` (returning `false` so `MapView` still handles the event).
-- On Material 3 `ModalBottomSheet` (M3 1.4.0+), also consider `sheetGesturesEnabled = false` when the map is the primary focus, providing an explicit close/cancel button and drag handle outside the map container so users never accidentally dismiss their edited alarm while panning.
+Choose and enforce one explicit architectural contract before coding `SCHED-01`:
+1. **Option A (Silent Auto-Arm — Requires `ACCESS_BACKGROUND_LOCATION`):**
+   Keep `ACCESS_BACKGROUND_LOCATION` out of the core onboarding, but request it **Just-in-Time** only when the user enables a recurring schedule (`SCHED-01`), explaining why background auto-arming needs "Allow all the time". Guard `LocationServiceController.syncMonitoring()` with `hasBackgroundLocationPermission()` when called from a background `BroadcastReceiver`/`Worker`.
+2. **Option B (Zero `ACCESS_BACKGROUND_LOCATION` — Notification / `FullScreenIntent` Trampoline):**
+   If keeping `ACCESS_BACKGROUND_LOCATION` strictly out of the manifest, the background `AlarmManager`/`WorkManager` trigger **cannot** directly call `startForegroundService(LocationMonitorService)`. Instead, it must post a high-priority notification (e.g., *"Hora do alarme Trabalho — Toque para ativar monitoramento"*) whose `PendingIntent` opens `MainActivity` (which is a user-initiated foreground launch and can safely start `LocationMonitorService`).
+3. **Always wrap background `startForegroundService` calls in `try/catch (ForegroundServiceStartNotAllowedException)` and `SecurityException`:**
+   Fall back to posting an actionable notification to the user instead of crashing the background receiver.
+4. **Handle `BOOT_COMPLETED` + HyperOS/MIUI Autostart:**
+   Never start `LocationMonitorService` directly from `BOOT_COMPLETED` on Android 15+ (explicitly restricted). Instead, use `BOOT_COMPLETED` (with `goAsync()`) only to re-schedule `AlarmManager`/`WorkManager` triggers from Room, and surface OEM Autostart guidance if the device is MIUI/HyperOS.
 
 **Warning signs:**
-- Panning north/south on the map causes the bottom sheet to wobble or slide down.
-- Pinch-to-zoom works, but single-finger vertical pan triggers sheet dismissal.
+- Works on Android 10–11 or when the app is open in Android Studio, but crashes with `ForegroundServiceStartNotAllowedException` / `SecurityException` on Android 14–16 when the screen is off or app is swiped away.
+- `LocationServiceController.syncMonitoring(true)` called from a `BroadcastReceiver` without checking foreground state or `ACCESS_BACKGROUND_LOCATION`.
 
 **Phase to address:**
-Phase 2 (Modal Editor + MapLibre)
+Phase 2 of v1.1 (`SCHED-01` — Recurring Schedules & Auto-Arming).
 
 ---
 
-### Pitfall 3: Using `CircleLayer` Instead of a GeoJSON Polygon for Geographic Radius
+### Pitfall 3: `SCHEDULE_EXACT_ALARM` Revocation & `SecurityException` on Android 13–16 (`SCHED-01`)
 
 **What goes wrong:**
-Using MapLibre's `CircleLayer` (`circleRadius(...)`) to visualize the alarm trigger radius (e.g., 1000 m) renders a circle measured in **screen pixels**, not **geographic meters**. When the user zooms out to see their city, the circle covers an entire neighborhood; when they zoom in to a street, it shrinks to a few meters.
+On Android 14+ (API 34+), `SCHEDULE_EXACT_ALARM` is **denied by default** for newly installed apps (unless the app qualifies for `USE_EXACT_ALARM`, which is restricted by Play Store policy to calendar/alarm-clock apps). Calling `AlarmManager.setExactAndAllowWhileIdle()` without checking `alarmManager.canScheduleExactAlarms()` throws an immediate `SecurityException` crash.
 
 **Why it happens:**
-In Mapbox/MapLibre style specs, `CircleLayer` is a screen-space point-sprite layer meant for dots/clusters, not geographic areas.
+Developers test on an upgraded emulator or pre-Android 14 device where `SCHEDULE_EXACT_ALARM` was auto-granted, then ship to Android 14–16 where users haven't granted the "Alarms & reminders" special app access.
 
 **How to avoid:**
-- Generate a 64-vertex spherical `Polygon` around the pin `(lat, lng)` for `radiusMeters` using spherical Earth math (`R = 6_371_000.0` m, adjusting longitude delta by `cos(lat)`), closing the ring by repeating the first vertex.
-- Feed it into a `GeoJsonSource` and render with `FillLayer` (translucent fill) + `LineLayer` (crisp perimeter stroke).
-- On slider drag, update the existing `GeoJsonSource` in place via `geoJsonSource.setGeoJson(feature)` rather than removing/re-adding layers on every frame.
+1. **Check `alarmManager.canScheduleExactAlarms()` on API 31+ (`Build.VERSION_CODES.S`):**
+   - If `true`: use `setExactAndAllowWhileIdle()` (or `setAlarmClock()`).
+   - If `false`: either direct the user Just-in-Time to `Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` (with `Uri.parse("package:$packageName")`) when creating a schedule, **or** gracefully fall back to `setAndAllowWhileIdle()` / `WorkManager` (accepting a ~5–15 min inexact window).
+2. **Listen for `AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`:**
+   Re-schedule pending alarms if the user grants/revokes the permission in Settings.
 
 **Warning signs:**
-- Changing map zoom level causes the radius circle to cover different streets/blocks on the map.
+- `SecurityException: Caller ... needs to hold android.permission.SCHEDULE_EXACT_ALARM` on Android 14–16 fresh installs.
 
 **Phase to address:**
-Phase 2 (Modal Editor + MapLibre)
+Phase 2 of v1.1 (`SCHED-01`).
 
 ---
 
-### Pitfall 4: Android 14/15+ `ForegroundServiceStartNotAllowedException` & 5-Second Timeout
+### Pitfall 4: Room Schema Migration Missing or Destructive on `ChegueiDatabase` v1 → v2 (`SCHED-01`)
 
 **What goes wrong:**
-On Android 14 (API 34) and Android 15 (API 35), starting `LocationMonitorService` (`foregroundServiceType="location"`) crashes with `ForegroundServiceStartNotAllowedException` or `SecurityException` if:
-1. It is started from a background context (e.g., `BOOT_COMPLETED` receiver, background `WorkManager`, or after the user revokes `ACCESS_FINE_LOCATION` while backgrounded).
-2. `startForeground(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)` is not called within 5 seconds of `startForegroundService()`.
-3. `POST_NOTIFICATIONS` (Android 13+) is denied, causing the user to never see the persistent notification (or the service to run silently without user visibility, though `startForeground` itself still requires a valid notification).
+`ChegueiDatabase` is currently `version = 1` with `exportSchema = true`. Adding schedule fields/entities in `v1.1` without bumping `version = 2` and providing an explicit `Migration(1, 2)` causes either a `IllegalStateException: Room cannot verify the data integrity` crash on upgrade, or—if `fallbackToDestructiveMigration()` is used—**silently wipes all existing user alarms** when they update from v1.0 to v1.1 via `UPD-01`.
 
 **Why it happens:**
-Android 14+ enforces strict "while-in-use" permission checks for `FOREGROUND_SERVICE_LOCATION` and blocks location foreground services started from background states, even when general background-start exemptions exist.
+During v1.0 greenfield development, schema changes were tested by uninstalling/reinstalling. In v1.1, existing users upgrading in-place have v1.0 SQLite tables on disk.
 
 **How to avoid:**
-- Declare `<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />`, `<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />`, and `android:foregroundServiceType="location"` on `<service>` in `AndroidManifest.xml`.
-- Only start `LocationMonitorService` from a user-initiated foreground UI action (tapping the alarm toggle in `HomeScreen` or saving an active alarm) **after** verifying `ACCESS_FINE_LOCATION` is granted. Do **not** auto-start a location FGS from `BOOT_COMPLETED`.
-- Call `startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)` as the very first step in `onStartCommand()` (and in `onCreate()` if needed), wrapped in `try { ... } catch (e: ForegroundServiceStartNotAllowedException)` with graceful state recovery in `MonitorStateHolder` (marking monitoring inactive instead of crashing).
-- Check `POST_NOTIFICATIONS` before starting monitoring so the persistent notification is visible to the user.
+1. Bump `@Database(version = 2)` in `ChegueiDatabase.kt` and add `Migration(1, 2)` in `DatabaseModule.kt` (`ALTER TABLE location_alarms ADD COLUMN ...` or `CREATE TABLE alarm_schedules ...`).
+2. Never use `fallbackToDestructiveMigration()`.
+3. Write a Room migration unit test (or SQLite schema verification test using the exported `app/schemas/` JSON) to verify v1 → v2 data preservation.
 
 **Warning signs:**
-- Crash reports on Android 14/15 with `ForegroundServiceStartNotAllowedException` or `RemoteServiceException: Context.startForegroundService() did not then call Service.startForeground()`.
+- `IllegalStateException` on app launch after installing v1.1 over v1.0.
+- `app/schemas/dev.carloslira.cheguei.data.local.ChegueiDatabase/2.json` missing or out of sync.
 
 **Phase to address:**
-Phase 3 (Location Engine)
+Phase 2 of v1.1 (`SCHED-01`).
 
 ---
 
-### Pitfall 5: GPS Jumps, Stale Cached Fixes, and Subway/Tunnel False Triggers
+### Pitfall 5: In-App APK Update Failing Silently on `FileProvider`, `REQUEST_INSTALL_PACKAGES`, or GitHub Rate Limits (`UPD-01`)
 
 **What goes wrong:**
-1. **Stale fix on startup:** `FusedLocationProviderClient` immediately emits a cached location from 5 minutes ago (e.g., from another app or before the user boarded the bus), falsely triggering an `EXIT` or `ENTER` alarm before a real fix arrives.
-2. **Cell/Wi-Fi jump:** Inside a tunnel, underground metro, or urban canyon, GPS drops out and `FusedLocationProviderClient` falls back to coarse cell-tower/Wi-Fi triangulation with `accuracy = 800f–2500f`, or produces a single wild multipath spike inside the target radius, waking the user 5 km early.
+Several independent failure points can break `UPD-01` right when a user taps "Atualizar":
+1. **`FileUriExposedException` / Package Parser Error:** Missing `<provider>` in `AndroidManifest.xml`, mismatched `authorities` (`${applicationId}.fileprovider`), or `res/xml/file_paths.xml` not matching `context.cacheDir` (`<cache-path>`).
+2. **Blocked Install on Android 8+:** Missing `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />` or skipping `packageManager.canRequestPackageInstalls()` → `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`.
+3. **Unauthenticated GitHub API Rate Limit (60 req/hr per IP):** Mobile carrier CGNAT or shared Wi-Fi IPs share the 60 req/hr unauthenticated limit on `api.github.com/repos/.../releases/latest`, returning HTTP `403` or `429`.
+4. **Missing SHA-256 Verification:** Truncated/corrupted APK downloads or MitM responses get passed to the installer, failing with "App not installed as package appears to be invalid" or worse.
 
 **Why it happens:**
-`FusedLocationProviderClient` blends GNSS, Wi-Fi, and cell towers and prioritizes fast initial delivery over strict accuracy unless filtered. `location.time` uses wall-clock time, which is unreliable if the user's clock/timezone shifts.
+Developers test `UPD-01` once on a device that already has "Install unknown apps" enabled from ADB, on a home IP with 59 requests left, and without simulating a truncated download.
 
 **How to avoid:**
-- **Monotonic freshness check:** Reject any `Location` whose age exceeds a threshold (e.g., > 15s) using `SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos()`, **never** `System.currentTimeMillis() - location.time`.
-- **Dual accuracy gate:** Reject fixes where `!location.hasAccuracy() || location.accuracy <= 0f || location.accuracy > 100f || location.accuracy > (radiusMeters / 2f)`. A 150 m accuracy circle cannot reliably trigger a 200 m alarm.
-- **Consecutive-hit hysteresis:** Require **2 consecutive valid fixes** inside the trigger zone (`ENTER`) before firing the alarm (eliminates single-frame multipath spikes).
-- **Speed/teleportation sanity check:** Discard impossible jumps (e.g., calculated speed > 70 m/s / ~250 km/h between consecutive fixes, unless it's the very first valid fix).
-- **Weak-signal UX:** Track `lastValidFixElapsedMs`; only surface a calm "Sinal de GPS fraco" indicator if no valid fix arrives for > 30s.
+1. **Configure `FileProvider` cleanly:**
+   Declare `androidx.core.content.FileProvider` in `AndroidManifest.xml` with `android:authorities="${applicationId}.fileprovider"`, `android:exported="false"`, `android:grantUriPermissions="true"`, and `<cache-path name="apk_updates" path="." />` in `res/xml/file_paths.xml` matching `File(context.cacheDir, "cheguei-update.apk")`. Always pass `Intent.FLAG_GRANT_READ_URI_PERMISSION`.
+2. **Handle `canRequestPackageInstalls()` lifecycle:**
+   If `false` on Android 8+, open `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` with `Uri.parse("package:${context.packageName}")`, and re-trigger the install prompt when the user returns (`ON_RESUME`) rather than making them re-download the APK.
+3. **Enforce 24h `DataStore` throttle & graceful `403`/`429` handling:**
+   Store `last_update_check_epoch_ms` in `PreferencesDataStore`. Only auto-check if `now - lastCheck >= 24h`. On HTTP `403`/`429`, fail silently for background/auto-checks and show a calm message (*"Limite de consultas atingido, tente mais tarde"*) only on manual check.
+4. **Mandatory SHA-256 check before `FileProvider` launch:**
+   Download `checksum.txt` (from the same GitHub Release assets) alongside the `.apk`, compute `MessageDigest.getInstance("SHA-256")` over the downloaded file, and delete the file + abort if the hash does not match. Also delete stale `.apk` files in `cacheDir` on startup.
 
 **Warning signs:**
-- Alarm fires immediately upon toggling ON, or fires randomly while passing through a tunnel/underpass far from the destination.
+- `FileUriExposedException` or `IllegalArgumentException: Failed to find configured root` when tapping Install.
+- System installer flashes and disappears immediately (missing `REQUEST_INSTALL_PACKAGES` or `FLAG_GRANT_READ_URI_PERMISSION`).
+- HTTP `403` from GitHub API during testing on mobile data.
 
 **Phase to address:**
-Phase 3 (Location Engine)
+Phase 3 of v1.1 (`UPD-01` — In-App Auto-Update).
 
 ---
 
-### Pitfall 6: OEM Battery Killers (HyperOS/MIUI, One UI) & Play Store Battery Exemption Policy
+### Pitfall 6: Keystore Signing Mismatch (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) Breaking In-Place Upgrades (`REL-01` + `UPD-01`)
 
 **What goes wrong:**
-Even with a valid `ForegroundService` and persistent notification, Xiaomi HyperOS/MIUI (*PowerKeeper*), Samsung One UI (*Device Care / Sleeping Apps*), and Oppo/Realme (*ColorOS*) silently freeze or kill background location polling after 5–15 minutes with the screen off. Conversely, adding `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` and firing `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` blindly can trigger **Google Play Store rejection** if not justified as a core-functionality exemption.
+Android enforces that an update APK must be signed by the **exact same certificate** as the installed app. If v1.0 on the user's phone was installed as a `debug` build (signed by `~/.android/debug.keystore`) or signed with a temporary keystore, and v1.1 is signed with a new release `.jks` keystore, **every in-app update via `UPD-01` will fail** with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` ("App not installed because package conflicts with an existing package"). Similarly, if the release `.jks` is lost or accidentally regenerated between v1.1 and v1.2, all existing users are stranded and must uninstall (losing their Room database).
 
 **Why it happens:**
-OEMs enforce proprietary background-kill daemons independent of AOSP Doze. Meanwhile, Google Play restricts `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` to narrow core-functionality categories.
+Release signing is often deferred to the very end, or keystore files/passwords are stored inconsistently across machines without a fixed `keystore.properties` contract.
 
 **How to avoid:**
-- Check `PowerManager.isIgnoringBatteryOptimizations(packageName)` to detect whether the app is restricted.
-- Prefer the Play-Store-safe `Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)` (which opens the system battery optimization list without requiring the restricted `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` manifest permission) or, if targeting sideload/portfolio or justified Play Console declaration, clearly scope it.
-- Detect OEM via `Build.MANUFACTURER` (`xiaomi`, `redmi`, `poco`, `samsung`, `oppo`, `vivo`) and show a concise, non-intrusive onboarding/banner card with exact, human-readable steps (e.g., Xiaomi: *Economia de bateria → Sem restrições* + *Início automático*; Samsung: *Bateria → Sem restrições* / *Apps que nunca suspendem*).
-- Use `PARTIAL_WAKE_LOCK` only briefly during trigger evaluation/alarm firing if needed—never hold a permanent wake lock during normal polling.
+1. **Generate and back up ONE fixed release keystore (`.jks`) outside Git** (e.g., `~/.android/cheguei-release.jks` + secure backup) before shipping v1.1.
+2. **Fail fast in `app/build.gradle.kts`:**
+   Read signing credentials from `keystore.properties` (gitignored) or environment variables (`CHEGUEI_KEYSTORE_PATH`, etc.). Never silently fall back to `debug` signing for `release` builds—fail the `assembleRelease` task if signing config is missing.
+3. **Verify signature parity in `publish.sh` (`REL-01`):**
+   Use `apksigner verify --print-certs` (or `keytool -printcert`) in the local publish script to confirm the APK is signed by the expected SHA-256 certificate fingerprint before running `gh release create`, and verify `checksum.txt` matches the exact uploaded `.apk`.
+4. **Uninstall any `debug`-signed v1.0 on test devices** before testing `v1.1` → `v1.1.1` in-app upgrades via `UPD-01`.
 
 **Warning signs:**
-- Monitoring works on a Pixel/emulator with screen off, but stops receiving location updates after 10 minutes on a Xiaomi or Samsung device.
+- Package installer says *"App not installed as package appears to be invalid"* or *"conflicts with an existing package"* during `UPD-01` test.
+- `app/build.gradle.kts` `release` buildType has no `signingConfig` configured (currently true in v1.0!).
 
 **Phase to address:**
-Phase 3 (Location Engine) & Phase 4 (Battery Optimization Onboarding)
+Phase 4 of v1.1 (`REL-01` — Signed Release & Local Publish Script) — or set up signing config early so `UPD-01` can be tested end-to-end with real release-signed APKs.
 
 ---
-
-### Pitfall 7: Android 14/15+ `USE_FULL_SCREEN_INTENT` Revocation & Lock-Screen Wakeup Failures
-
-**What goes wrong:**
-On Android 14+, `USE_FULL_SCREEN_INTENT` is **no longer auto-granted** to apps unless Google Play approves them under the *Alarm* or *Calling* core-functionality declaration—and even then, users can revoke it in Settings. If `canUseFullScreenIntent()` is `false`, calling `setFullScreenIntent()` silently degrades to a heads-up notification that does **not** wake a locked screen. Additionally, on Android 8.1+, forgetting `setShowWhenLocked(true)` and `setTurnScreenOn(true)` (or `KeyguardManager.requestDismissKeyguard()` when needed) leaves `AlarmTriggerActivity` hidden behind the lock screen.
-
-**Why it happens:**
-Android 14 locked down full-screen intents to curb adware/phishing abuse. Developers who only test on emulators (where `USE_FULL_SCREEN_INTENT` may be granted via ADB/debug install) miss the revoked state on real Play Store installs.
-
-**How to avoid:**
-- Declare `<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />` in `AndroidManifest.xml` and plan for the Play Console *Full-screen intent* declaration (core alarm functionality).
-- Check `NotificationManager.canUseFullScreenIntent()` (API 34+) during onboarding/before arming an alarm; if `false`, prompt the user and open `Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT` with `package:${context.packageName}`.
-- In `AlarmTriggerActivity.onCreate()`, call `setShowWhenLocked(true)` and `setTurnScreenOn(true)` (API 27+) plus `window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)`.
-- Use a dedicated `NotificationChannel` with `NotificationManager.IMPORTANCE_HIGH`, `setCategory(NotificationCompat.CATEGORY_ALARM)`, `setVisibility(NotificationCompat.VISIBILITY_PUBLIC)`, and `setFullScreenIntent(pendingIntent, true)`. Note: Do **not** attach sound to the `NotificationChannel` if `AlarmAudioController` plays the fade-in audio manually—otherwise the system plays a loud default chime simultaneously with your `0.1f` fade-in!
-
-**Warning signs:**
-- When the phone is locked, the alarm sound plays (or only vibrates), but the screen stays dark and `AlarmTriggerActivity` is not visible until the user unlocks the phone.
-- Two sounds play at once when the alarm triggers (notification channel default sound + `AlarmAudioController`).
-
-**Phase to address:**
-Phase 4 (Trigger & Audio)
-
----
-
-### Pitfall 8: `AudioAttributes.USAGE_ALARM` Routing, Audio Focus, and Silent/DND Traps
-
-**What goes wrong:**
-1. **Media volume instead of alarm volume:** Playing audio with default `MediaPlayer` attributes (`USAGE_MEDIA`) means the alarm is **silent** when the user has media muted or DND enabled.
-2. **Bluetooth earbud vs speaker trap:** `USAGE_ALARM` routing across Bluetooth headphones varies by OEM: Samsung devices often force or duplicate `USAGE_ALARM` through the phone speaker, whereas Pixel/stock Android may route `USAGE_ALARM` to connected Bluetooth earbuds—which can fall out of a sleeping commuter's ear.
-3. **Audio focus & fade-in:** Starting `MediaPlayer` at `1.0f` volume jolts the user and other commuters; failing to request `AudioFocus` (`AUDIOFOCUS_GAIN_TRANSIENT`) leaves background podcasts/music playing underneath the alarm.
-
-**Why it happens:**
-Android's `AudioPolicyManager` decides physical output routing per OEM, and `MediaPlayer` defaults to `USAGE_MEDIA` unless explicitly configured.
-
-**How to avoid:**
-- Configure `MediaPlayer` / `AudioTrack` with:
-  ```kotlin
-  AudioAttributes.Builder()
-      .setUsage(AudioAttributes.USAGE_ALARM)
-      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-      .build()
-  ```
-- Request `AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)` with the same `AudioAttributes` before starting playback, and abandon focus on dismiss.
-- Start `MediaPlayer.setVolume(0.1f, 0.1f)` and ramp smoothly to `1.0f` over 5–8 seconds on a coroutine/handler loop (cancelled cleanly on dismiss).
-- For vibration, branch on `Build.VERSION.SDK_INT >= Build.VERSION_CODES.S` (`VibratorManager`) vs legacy `Vibrator`, using `VibrationEffect.createWaveform(timings, amplitudes, 0)` with `AudioAttributes.USAGE_ALARM` so vibration also bypasses standard ringer mute.
-- Document in v2 backlog: explicit speaker-only override (`AudioTrack.setPreferredDevice(TYPE_BUILT_IN_SPEAKER)`) vs headphone-only mode (currently out of scope for MVP).
-
-**Warning signs:**
-- Alarm is inaudible when phone is on Silent/Vibrate or DND.
-- Podcast/music continues playing at full volume alongside the alarm chime.
-
-**Phase to address:**
-Phase 4 (Trigger & Audio)
-
----
-
-### Pitfall 9: `Geocoder` Misbehaving Offline and on Android 13+ (API 33)
-
-**What goes wrong:**
-1. **`isPresent()` false confidence:** `Geocoder.isPresent()` returns `true` even when the device is completely offline (airplane mode, underground subway) or when Google Play Services backend is unreachable, because it only checks for the framework stub.
-2. **UI thread block / crash on API < 33 vs callback drop on API 33+:** Calling synchronous `getFromLocation()` on the main thread causes ANRs/dropped frames; using the new API 33+ `GeocodeListener` without a timeout or network check can hang a loading spinner indefinitely when offline.
-
-**Why it happens:**
-Android's native `Geocoder` is backed by a network call to Google's geocoding service, not an on-device database, despite Cheguei being an offline-first app.
-
-**How to avoid:**
-- Wrap `Geocoder` in a coroutine with `Dispatchers.IO` (for API < 33) and `suspendCancellableCoroutine` + `withTimeoutOrNull(3_000L)` (for API 33+ `GeocodeListener`).
-- Treat reverse geocoding as **strictly best-effort enhancement**: if offline, timed out, or `onError()` fires, immediately fall back to a formatted coordinate label or user-entered nickname (`"Local selecionado"`) so the user can **always** save and arm an alarm offline.
-
-**Warning signs:**
-- Tapping the map in airplane mode leaves the address field spinning forever or throws `IOException: grpc failed` / `Service not Available`.
-
-**Phase to address:**
-Phase 2 (Modal Editor + MapLibre)
 
 ## Technical Debt Patterns
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| Using `CircleLayer` for radius preview | 5 lines of code instead of spherical math | Radius is in screen pixels, completely wrong at any zoom level | **Never** |
-| Using `GeofencingClient` instead of `ForegroundService` | No persistent notification needed | 2–5 min Doze delays; missed stops on fast transit | **Never** |
-| Holding a permanent `PARTIAL_WAKE_LOCK` in `LocationMonitorService` | Prevents CPU sleep | Massive battery drain, Play Vitals excessive-wake-lock flags | **Never** |
-| Hardcoding `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` dialog on first launch | Quick OEM workaround | Play Store rejection risk + user alarm fatigue on onboarding | **Never** (use `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` + contextual card) |
-| Skipping `SlideToDismiss` for a simple "Stop" button | Faster to implement in Phase 4 | Sleepy commuters accidentally tap "Stop" while pulling phone from pocket and miss their stop | **Never** for MVP |
-| Relying on `Geocoder` without timeout/fallback | Simpler ViewModel | Broken alarm creation offline or in subway tunnels | **Never** |
+| Using `fallbackToDestructiveMigration()` in Room v2 | Avoids writing `Migration(1, 2)` SQL | Wipes all user alarms on every app update | **Never** after v1.0 is on devices |
+| Falling back to `RingtoneManager.getRingtone()` in headphone-only mode | Reuses v1.0 HyperOS workaround | `Ringtone` ignores `setPreferredDevice()`, blasting speaker on transit | **Never** in headphone-only mode; use bundled `R.raw` + `MediaPlayer` |
+| Hardcoding `debug` signing in `release` buildType | Quick local `assembleRelease` | Breaks `UPD-01` updates forever once a real keystore is used | **Never** |
+| Checking GitHub `releases/latest` on every `MainActivity.onCreate()` | Always fresh version | Exhausts 60 req/hr unauthenticated IP limit (`403`/`429`) | **Never**; enforce 24h `DataStore` throttle |
+
+---
 
 ## Integration Gotchas
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| **MapLibre Android (`13.7.1`)** | Instantiating `MapView` before `MapLibre.getInstance(context)` | Call `MapLibre.getInstance(this)` in `Application.onCreate()` |
-| **OpenFreeMap Dark Style** | Assuming tiles load offline without caching/fallback | Handle `onDidFailLoadingMap` gracefully; map still allows pin placement & polygon rendering even if tiles fail offline |
-| **`FusedLocationProviderClient`** | Using `Priority.PRIORITY_HIGH_ACCURACY` at 1s interval regardless of distance | Use `PollingPolicy` (>5 km: `BALANCED_POWER_ACCURACY` 30–60s; 1–5 km: `HIGH_ACCURACY` 10–15s; <1 km: `HIGH_ACCURACY` 2–3s) |
-| **NotificationChannel + `AlarmAudioController`** | Leaving default notification sound enabled on the `IMPORTANCE_HIGH` channel | Call `setSound(null, null)` on the alarm `NotificationChannel` so `AlarmAudioController` has sole control over gradual fade-in audio |
-| **Room (`AlarmEntity`) + `ForegroundService`** | Storing active monitoring state only in `Service` memory | Persist `isEnabled` in Room (`AlarmDao`) and expose live runtime state via singleton `MonitorStateHolder` (`StateFlow<MonitorState>`) |
+| **GitHub Releases API** | Hitting `api.github.com` unauthenticated without caching or `User-Agent` header | Throttle auto-checks to 1x/24h in `DataStore`, send `Accept: application/vnd.github+json`, handle `403`/`429` gracefully |
+| **`AudioManager` + Bluetooth** | Checking deprecated `isBluetoothA2dpOn()` and ignoring LE Audio / USB-C | Use `getDevices(GET_DEVICES_OUTPUTS)` checking `TYPE_BLUETOOTH_A2DP`, `TYPE_BLE_HEADSET`, `TYPE_WIRED_HEADSET`, `TYPE_WIRED_HEADPHONES`, `TYPE_USB_HEADSET` |
+| **`AlarmManager` + `LocationMonitorService`** | Calling `startForegroundService()` from `BroadcastReceiver` on Android 14+ without `ACCESS_BACKGROUND_LOCATION` | Either request `ACCESS_BACKGROUND_LOCATION` for scheduled alarms or post a high-priority notification to open `MainActivity` |
+| **Android `FileProvider`** | Downloading APK to `filesDir` while `file_paths.xml` declares `<cache-path>` | Match `File(context.cacheDir, ...)` with `<cache-path name="..." path="." />` |
 
-## Performance Traps
+---
+
+## Performance & Resource Traps
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| Recreating `GeoJsonSource` & `FillLayer` on every slider `onValueChange` tick | Janky slider, flickering polygon, GL thread stalls | Create `GeoJsonSource` + `FillLayer`/`LineLayer` once on `onStyleLoaded`; only call `source.setGeoJson(polygon)` on slider updates | Immediately on mid-range devices during slider drag |
-| Continuous `HIGH_ACCURACY` GPS polling when user is 30 km away | 15–25% battery drain per hour, hot phone in pocket | Enforce `PollingPolicy` tiering based on remaining distance | Any commute > 20 minutes |
-| Running `Geocoder` on every tiny map drag without debounce | Rate-limited by Play Services, wasted network/CPU | Trigger `Geocoder` only on tap-to-place or debounced (`400ms`) pin settle | Rapid map tapping/panning |
+| **Orphaned `.apk` files in `cacheDir`** | App cache grows by ~15–30 MB per update | Delete `cheguei-update*.apk` in `cacheDir` on app startup or after checksum failure | After 3–5 updates |
+| **Leaked `AudioDeviceCallback`** | Memory leak & duplicate disconnect callbacks firing on old `MediaPlayer` | Unregister `AudioDeviceCallback` in `AlarmAudioController.stop()` | After 2+ alarm triggers in one process |
+| **Unbounded `WorkManager` / `AlarmManager` reschedule loops** | Battery drain or duplicate `LocationMonitorService` starts | Use `ExistingPeriodicWorkPolicy.UPDATE` / unique `PendingIntent` request codes per schedule | Immediately on schedule edit |
+
+---
 
 ## Security Mistakes
 
 | Mistake | Risk | Prevention |
 |---------|------|------------|
-| Exporting `LocationMonitorService` or `AlarmTriggerActivity` (`android:exported="true"`) | External apps can spoof intents to start/stop monitoring or trigger fake alarms | Set `android:exported="false"` on `LocationMonitorService` and `AlarmTriggerActivity` |
-| Leaving `BuildConfig.DEBUG` mock-location injection reachable in release builds | Users or malicious apps could inject fake coordinates in production | Gate mock route simulator strictly behind `if (BuildConfig.DEBUG)` and never declare `ACCESS_MOCK_LOCATION` in release manifest |
-| Logging raw user coordinates (`lat, lng`) or street addresses in release Logcat | PII/location history leaked via system logs | Strip/disable debug coordinate logging in release builds (`BuildConfig.DEBUG` guard) |
+| **Installing downloaded APK without SHA-256 verification** | MitM or corrupted download installs tampered/broken APK | Verify `MessageDigest("SHA-256")` against `checksum.txt` from the GitHub release before `FileProvider` install |
+| **Committing `.jks` keystore or `keystore.properties` to Git** | Anyone can sign malicious updates for Cheguei | Keep `.jks` outside repo (`~/.android/`), add `*.jks`, `*.keystore`, `keystore.properties` to `.gitignore` |
+| **`FileProvider` with `android:exported="true"` or `<root-path>`** | Exposes internal app files to any installed app | Set `android:exported="false"`, `android:grantUriPermissions="true"`, and scope `file_paths.xml` strictly to `<cache-path>` |
 
-## UX Pitfalls
-
-| Pitfall | User Impact | Better Approach |
-|---------|-------------|-----------------|
-| Alarm rings at 100% volume instantly | Embarrassing/startling in quiet buses or trains | Gradual fade-in from `0.1f` to `1.0f` over 5–8 seconds |
-| Easy tap-to-dismiss button on lock screen | Half-asleep user accidentally silences alarm and misses stop | Require deliberate horizontal `SlideToDismiss` gesture |
-| Showing raw GPS accuracy (`±4.2 m`) or technical error codes on Home | Anxiety and cognitive clutter for tired commuters | Calm status copy ("Monitorando · Casa · 1,2 km"); only show gentle GPS warning if no valid fix for > 30s |
-| Blocking alarm save when offline (`Geocoder` fails) | User cannot set an alarm inside a subway station | Save immediately with user nickname or fallback coordinate label |
+---
 
 ## "Looks Done But Isn't" Checklist
 
-- [ ] **MapLibre in `ModalBottomSheet`:** Tested opening, panning vertically, dragging slider, and closing 10x in a row — no sheet-collapse conflict, no black `SurfaceView` flicker, no GL leak.
-- [ ] **64-Vertex Polygon:** Verified by zooming from city level (zoom 10) to street level (zoom 17) — polygon scales geographically with streets, unlike `CircleLayer`.
-- [ ] **Android 14/15 `ForegroundService`:** Tested starting monitoring, denying `POST_NOTIFICATIONS`, and revoking `ACCESS_FINE_LOCATION` while backgrounded — zero `ForegroundServiceStartNotAllowedException` crashes.
-- [ ] **Lock-Screen `FullScreenIntent`:** Tested on a **locked** physical device with screen off, both with `canUseFullScreenIntent() == true` and `false` (revoked in Settings).
-- [ ] **Silent / DND Audio & Vibration:** Tested with ringer muted, media volume at 0%, and Do Not Disturb active — `AlarmAudioController` fades in via alarm stream and `VibratorManager` pulses rhythmically.
-- [ ] **Offline Alarm Creation:** Tested in Airplane Mode — map pin placement, 64-vertex radius, and Room persistence succeed without `Geocoder` hanging or crashing.
-- [ ] **GPS Jump Resilience:** Verified `TriggerValidator` rejects stale fixes (`elapsedRealtimeNanos`), `accuracy > 100f`, `accuracy > radiusMeters / 2`, and single-hit spikes.
+- [ ] **AUDIO-01:** Headphone routing tested with **both** Bluetooth A2DP/LE Audio and wired/USB-C headphones — and verified that disconnecting mid-alarm falls back to speaker (not silence).
+- [ ] **AUDIO-01:** Verified `Ringtone` fallback is **not** used when headphone-only mode is active.
+- [ ] **SCHED-01:** Tested background schedule trigger on **Android 14–16** with screen locked and app swiped from recents (no `ForegroundServiceStartNotAllowedException`).
+- [ ] **SCHED-01:** Tested `AlarmManager.canScheduleExactAlarms() == false` path (no `SecurityException` crash).
+- [ ] **SCHED-01:** Verified `ChegueiDatabase` v1 → v2 migration preserves existing v1.0 alarms.
+- [ ] **UPD-01:** Tested `canRequestPackageInstalls() == false` flow (redirects to Settings, resumes install on return).
+- [ ] **UPD-01:** Tested corrupted APK / mismatched SHA-256 (aborts install, deletes bad file, shows error).
+- [ ] **REL-01:** Verified `v1.1` APK and `v1.1.1` test APK signed with the same `.jks` install cleanly over each other via `UPD-01`.
 
-## Recovery Strategies
-
-| Pitfall | Recovery Cost | Recovery Steps |
-|---------|---------------|----------------|
-| `CircleLayer` used instead of GeoJSON `Polygon` | LOW | Replace `CircleLayer` with `GeoJsonSource` + 64-vertex `Polygon` + `FillLayer`/`LineLayer` in Phase 2 |
-| `SurfaceView` black-box in `ModalBottomSheet` | LOW | Add `.textureMode(true)` to `MapLibreMapOptions` at `MapView` construction |
-| `ForegroundServiceStartNotAllowedException` in production | MEDIUM | Audit all `startForegroundService` call sites to ensure foreground-only entry points, add `try-catch`, sync `MonitorStateHolder` |
-| OEM killing `LocationMonitorService` on Xiaomi/Samsung | MEDIUM | Add `Build.MANUFACTURER` detection and contextual battery-settings guide card (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`) |
-| `USE_FULL_SCREEN_INTENT` revoked by Play Store | HIGH | Submit Play Console *Alarm* core-functionality declaration + ship `canUseFullScreenIntent()` check with `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT` prompt |
+---
 
 ## Pitfall-to-Phase Mapping
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| MapLibre `MapView` lifecycle leak & `SurfaceView` z-order | Phase 2 | Open/close `ModalBottomSheet` 10x; verify smooth rounded-corner animation and `onDestroy` called in `onDispose` |
-| `ModalBottomSheet` stealing vertical map pan gestures | Phase 2 | Pan map vertically (north/south) inside sheet without triggering sheet collapse |
-| `CircleLayer` pixels vs GeoJSON `Polygon` meters | Phase 2 | Zoom in/out from zoom 10 to 17; confirm circle stays locked to physical streets |
-| `Geocoder` offline/API 33+ hang | Phase 2 | Place pin and save alarm in Airplane Mode; verify immediate fallback |
-| Android 14/15 `ForegroundServiceStartNotAllowedException` | Phase 3 | Test FGS start with/without permissions and from UI; check `startForeground` within 5s |
-| GPS jumps, stale fixes, & tunnel false triggers | Phase 3 | Unit-test `TriggerValidator` with stale `elapsedRealtimeNanos`, `accuracy = 150f`, and single-hit spikes |
-| OEM battery killers (HyperOS/One UI) & Play policy | Phase 3 & 4 | Verify `isIgnoringBatteryOptimizations()` check + manufacturer-specific settings guidance |
-| `USE_FULL_SCREEN_INTENT` & lock-screen wakeup | Phase 4 | Lock physical device, trigger mock route arrival, verify `AlarmTriggerActivity` wakes screen over lock screen |
-| `USAGE_ALARM` audio routing, DND, & fade-in | Phase 4 | Test with Silent/DND enabled; verify gradual `0.1f -> 1.0f` fade-in and no duplicate notification sound |
+| `USAGE_ALARM` speaker override & `Ringtone` fallback (`AUDIO-01`) | Phase 1 (Audio Routing) | Physical device test: BT earbuds connected → audio only in earbuds; disconnect mid-alarm → falls back to speaker |
+| `ForegroundServiceStartNotAllowedException` on Android 14–16 (`SCHED-01`) | Phase 2 (Schedules) | Test scheduled trigger on API 34–36 with app closed + screen off; verify no crash |
+| `SCHEDULE_EXACT_ALARM` denied by default (`SCHED-01`) | Phase 2 (Schedules) | Test with "Alarms & reminders" permission revoked in Settings |
+| Room v1 → v2 migration (`SCHED-01`) | Phase 2 (Schedules) | Migration unit test + upgrade install over v1.0 |
+| `FileProvider` / `REQUEST_INSTALL_PACKAGES` / GitHub 403 / SHA-256 (`UPD-01`) | Phase 3 (In-App Update) | End-to-end sideload update from v1.1.0 to v1.1.1 with `canRequestPackageInstalls` initially false |
+| Keystore signing mismatch (`REL-01`) | Phase 4 (Release Signing) | `apksigner verify --print-certs` + in-place upgrade test |
+
+---
 
 ## Sources
 
-- [MapLibre Native Android `MapView.java` lifecycle](https://github.com/maplibre/maplibre-native/blob/main/platform/android/MapLibreAndroid/src/main/java/org/maplibre/android/maps/MapView.java) (via Context7 `/maplibre/maplibre-native`)
-- Android Developers — Full-screen intent behavior changes in Android 14 (API 34) & `canUseFullScreenIntent()`
-- Android Developers — Foreground service types (`FOREGROUND_SERVICE_LOCATION`) & `ForegroundServiceStartNotAllowedException` (Android 14/15)
-- Android Developers — `Geocoder.GeocodeListener` (API 33+) & `isPresent()` behavior
-- DontKillMyApp / OEM battery management behaviors (HyperOS/MIUI, One UI) and Google Play `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` policy
+- Android Developers: *Restrictions on starting a foreground service from the background (Android 14/15)* & *While-in-use permission restrictions for location FGS* (`developer.android.com`) — MEDIUM confidence
+- Android Developers: *AudioRouting / MediaPlayer.setPreferredDevice / AudioDeviceCallback / USAGE_ALARM* (`developer.android.com`) — MEDIUM confidence
+- Android Developers: *FileProvider / REQUEST_INSTALL_PACKAGES / canRequestPackageInstalls* & *GitHub REST API unauthenticated rate limits (60/hr)* — MEDIUM confidence
+- Android Developers: *App signing & `INSTALL_FAILED_UPDATE_INCOMPATIBLE`* — MEDIUM confidence
+- Cheguei codebase inspection: [AndroidManifest.xml](file:///home/carloslira/Projetos/Cheguei/app/src/main/AndroidManifest.xml), [AlarmAudioController.kt](file:///home/carloslira/Projetos/Cheguei/app/src/main/java/dev/carloslira/cheguei/service/AlarmAudioController.kt), [ChegueiDatabase.kt](file:///home/carloslira/Projetos/Cheguei/app/src/main/java/dev/carloslira/cheguei/data/local/ChegueiDatabase.kt), [app/build.gradle.kts](file:///home/carloslira/Projetos/Cheguei/app/build.gradle.kts)
 
 ---
-*Pitfalls research for: Cheguei (Android Kotlin Location-Based Alarm App)*
+*Pitfalls research for: Cheguei v1.1 (AUDIO-01, SCHED-01, UPD-01, REL-01)*
 *Researched: 2026-12-29*

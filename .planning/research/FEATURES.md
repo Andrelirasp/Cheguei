@@ -1,149 +1,120 @@
-# Feature Research
+# Feature Research: Cheguei v1.1 (Fones, Agenda, Auto-Update & Release)
 
-**Domain:** Android Location-Based Commuter Alarm (Humanized, Offline-First)
+**Domain:** Offline-first Android commuter location alarm utility (v1.1 incremental milestone)
 **Researched:** 2026-12-29
-**Confidence:** MEDIUM (Competitor landscape & user pain points via verified web research; product constraints & UX philosophy from `PROJECT.md`)
+**Confidence:** MEDIUM (verified against official Android platform docs & FOSS distribution patterns via web search)
 
 ## Feature Landscape
 
 ### Table Stakes (Users Expect These)
 
-Features users assume exist in any Android location-based alarm. Missing these causes immediate abandonment or 1-star reviews.
+Features users assume exist for `AUDIO-01`, `SCHED-01`, `UPD-01`, and `REL-01`. Missing any of these makes the feature feel broken or unsafe on a daily commute.
 
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| **Map Pin Placement & Reverse Geocoding** | Users expect to tap a map to pick a stop and see a human-readable place name/address rather than raw coordinates | MEDIUM | Uses MapLibre `MapView` + native Android `Geocoder` (zero API cost). |
-| **Adjustable Trigger Radius** | Commuters need buffer distance (e.g., 200m–5000m) to wake up and pack belongings before the vehicle passes the stop | MEDIUM | Must render in real geographic meters (64-vertex spherical GeoJSON `Polygon`), never screen-pixel `CircleLayer`. |
-| **Entry & Exit Trigger Modes** | Users expect both "wake me when arriving at X" (`ENTER`) and "alert me when leaving Y" (`EXIT`) | LOW | Phrased humanly as *"Avise ao chegar"* / *"Avise ao sair"*. |
-| **Saved Alarms List with Quick Toggle** | Daily commuters reuse "Casa" and "Trabalho" and expect one-tap activation without recreating the pin each trip | LOW | Persisted in Room (`AlarmEntity`), toggleable directly from Home. |
-| **Reliable Background Monitoring** | The alarm must keep tracking when the screen locks or the phone is in a pocket/bag | HIGH | Requires `ForegroundService` (`foregroundServiceType="location"`) + `FusedLocationProviderClient`; `GeofencingClient` fails under Doze. |
-| **Lock-Screen Full-Screen Alarm** | Half-asleep commuters cannot unlock their phone, pull down the shade, and hunt for a small notification | MEDIUM | `AlarmTriggerActivity` launched via `IMPORTANCE_HIGH` notification with `setFullScreenIntent`, `setShowWhenLocked`, `setTurnScreenOn`. |
-| **Silent / DND Audio Override + Vibration** | Commuters often keep phones on silent/vibrate; the alarm must still wake them | LOW | `AudioAttributes.USAGE_ALARM` stream + `VibratorManager` rhythmic waveform. |
-| **Persistent Monitoring Notification** | Required by Android for foreground location services and reassures users the app is actively watching their stop | LOW | Must show calm, non-technical status (destination + distance) with quick stop action. |
-| **OEM Battery Optimization Guidance** | Xiaomi (HyperOS/MIUI), Samsung (One UI), and Oppo/Vivo aggressively kill background apps unless whitelisted | LOW | Check `PowerManager.isIgnoringBatteryOptimizations()` and surface a gentle onboarding/banner prompt. |
+| Feature | ID | Why Expected | Complexity | Notes |
+|---------|----|--------------|------------|-------|
+| **Headphone-only routing toggle per alarm** | `AUDIO-01` | Commuters on quiet trains/buses only want audio in their earbuds; speaker-only users want normal alarms | LOW | Add `headphoneOnly: Boolean` to `LocationAlarm` / `AlarmEntity` + toggle chip in `AlarmEditorSheet`. |
+| **Wired + Bluetooth (A2DP / BLE Audio) detection** | `AUDIO-01` | Modern commuters use TWS Bluetooth earbuds, USB-C DACs, or 3.5mm jacks interchangeably | MEDIUM | Query `AudioManager.getDevices(GET_DEVICES_OUTPUTS)` for `TYPE_WIRED_HEADSET`, `TYPE_WIRED_HEADPHONES`, `TYPE_USB_HEADSET`, `TYPE_BLUETOOTH_A2DP`, `TYPE_BLE_HEADSET`; route via `MediaPlayer.setPreferredDevice()` (API 28+). |
+| **Automatic speaker fallback on disconnect** | `AUDIO-01` | Earbuds die or fall out mid-nap; silent failure = missed stop | MEDIUM | Register `AudioDeviceCallback` in `AlarmAudioController` during playback. If all headphone outputs disconnect, call `setPreferredDevice(null)` (and fall back to speaker + vibration) so the user still wakes up. |
+| **Weekday & time-window picker** | `SCHED-01` | Commutes happen on predictable days (e.g., Seg–Sex, 07:00–09:00) | MEDIUM | Store `scheduleDaysMask: Int` (bitmask Mon–Sun), `scheduleStartMinutes: Int?`, `scheduleEndMinutes: Int?`, `scheduleEnabled: Boolean` in `AlarmEntity` (Room migration 1→2). Humanized UI in `AlarmEditorSheet` ("Dias e horário"). |
+| **Automatic arm & disarm at window boundaries** | `SCHED-01` | Users expect scheduled alarms to start/stop monitoring without opening the app | HIGH | `AlarmManager.setExactAndAllowWhileIdle()` (with `SCHEDULE_EXACT_ALARM` check on API 31+) grants the Android 12–14+ background exemption to call `startForegroundService(LocationMonitorService)`. Disarm boundary stops monitoring if the alarm was armed by schedule. |
+| **Reboot schedule restoration** | `SCHED-01` | `AlarmManager` alarms are wiped on device reboot; phone restarts overnight would break morning commutes | LOW | `BOOT_COMPLETED` `BroadcastReceiver` reschedules all enabled `scheduleEnabled` alarms from Room. |
+| **24h-throttled GitHub Releases check + manual check** | `UPD-01` | Sideloaded APK users need a way to get fixes without Play Store, without spamming network on every launch | LOW | Query `https://api.github.com/repos/{owner}/{repo}/releases/latest`, compare `tag_name` semver vs `BuildConfig.VERSION_NAME`, persist `lastUpdateCheckMillis` in `PreferencesDataStore` (max 1x/24h automatic), plus manual *"Verificar atualizações"* button. |
+| **In-app APK download with progress & SHA-256 verification** | `UPD-01` | Users won't trust or wait blindly for an opaque download; corrupted APKs fail to parse | MEDIUM | Stream `.apk` to `context.cacheDir/updates/`, expose download progress `StateFlow`, verify SHA-256 against release `checksum.txt` asset before prompting install. |
+| **Android 8+ install permission & `FileProvider` handoff** | `UPD-01` | Android blocks `ACTION_VIEW` APK installs unless `REQUEST_INSTALL_PACKAGES` + `FileProvider` are handled | MEDIUM | Check `packageManager.canRequestPackageInstalls()`; if false, explain calmly and route to `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`. Launch installer via `FileProvider.getUriForFile()` with `FLAG_GRANT_READ_URI_PERMISSION`. |
+| **Fixed release keystore outside Git** | `REL-01` | Android rejects in-place APK updates (`UPD-01`) if the signing certificate changes between builds | LOW | Configure `signingConfigs.release` in `app/build.gradle.kts` reading `keystore.properties` (gitignored) pointing to an external `.jks` file. |
+| **Reproducible local release & `checksum.txt` publish script** | `REL-01` | Guarantees every GitHub Release has both the signed APK and matching SHA-256 asset expected by `UPD-01` | LOW | Local shell script running `./gradlew assembleRelease`, `sha256sum`, and `gh release create` with both artifacts attached. |
 
 ### Differentiators (Competitive Advantage)
 
-Features that set **Cheguei** apart from legacy GPS alarm apps (*Wake Me There*, *Naplarm*, *GPS Alarm*) by aligning with the humanized commuter UX and solving the battery-vs-reliability paradox.
+Features that align with Cheguei's calm, humanized commuter design and zero-backend philosophy.
 
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| **Humanized Copy & Nickname-First Hierarchy** | Eliminates robotic GPS jargon ("Geofence 1000m ENTER") in favor of calm commuter language (*"Casa"*, *"Acordar 1 km antes"*, *"Avise ao chegar"*) | LOW | Primary title = user nickname; street address = subtle subtitle. |
-| **Calm Active Monitoring Card** | Replaces cluttered telemetry dashboards with a reassuring radar pulse, destination label, and live remaining distance | MEDIUM | Surfaces GPS warnings *only* if signal is weak/lost for >30s; hides raw `±4 m` accuracy badges. |
-| **Single-Modal Map Editor (`ModalBottomSheet`)** | Keeps the entire create/edit flow in one cohesive sheet over Home, eliminating fragmented multi-screen wizards | HIGH | Requires careful `requestDisallowInterceptTouchEvent` handling so map panning does not fight sheet dragging. |
-| **Adaptive Distance-Based Polling (`PollingPolicy`)** | Solves the #1 complaint in GPS alarm reviews (10–30% battery drain vs. missed stops) by scaling GPS frequency to proximity | HIGH | >5 km: `BALANCED_POWER_ACCURACY` (30–60s); 1–5 km: `HIGH_ACCURACY` (10–15s); <1 km: `HIGH_ACCURACY` (2–3s). |
-| **Anti-False-Trigger Validation (`TriggerValidator`)** | Prevents waking tired commuters prematurely due to a single erratic cell-tower or GPS jump | MEDIUM | Requires accuracy `<= 100f` and `<= radiusMeters / 2`, plus **2 consecutive valid hits** inside the zone. |
-| **Sleepy-Safe `SlideToDismiss` Gesture** | Prevents accidental dismissal from a groggy tap while waking up on a moving bus or train | MEDIUM | Custom Compose drag gesture on `AlarmTriggerActivity`. |
-| **Gradual Audio Fade-In** | Wakes the user gently (5–8s ramp from `0.1f` volume) instead of blasting a siren that startles the entire bus/train | LOW | Handled in `AlarmAudioController` with toggleable gradual sound & vibration switches. |
-| **100% Free, Ad-Free, Zero-API-Key Stack** | Competitors gate basic features (multiple alarms, no ads, themes) behind paywalls or require Google Maps billing | LOW | MapLibre 13.7.1 + OpenFreeMap Dark + native `Geocoder` = zero cost at any scale. |
-| **Debug Route Simulator (`BuildConfig.DEBUG`)** | Enables deterministic end-to-end verification and portfolio demos without physically riding transit | MEDIUM | Injects mock coordinates into the location pipeline; stripped from release builds. |
+| Feature | ID | Value Proposition | Complexity | Notes |
+|---------|----|-------------------|------------|-------|
+| **Clear "Fones conectados / Fallback no alto-falante" reassurance copy** | `AUDIO-01` | Eliminates social anxiety on public transit ("Will this blast the train?") without technical audio jargon | LOW | In `AlarmEditorSheet`, show live headphone status subtitle when toggling `headphoneOnly` (e.g., *"Tocará só nos fones; se desconectar, usa o alto-falante"*). |
+| **Gentle speaker fallback ramp** | `AUDIO-01` | If earbuds disconnect while asleep, preserves Cheguei's 6s fade-in (`AlarmAudioController`) instead of a jarring full-volume blast | LOW | Reuse existing `AlarmAudioController` fade-in curve when `setPreferredDevice(null)` triggers on disconnect. |
+| **Humanized schedule presets & inline Home summary** | `SCHED-01` | Avoids robotic cron/table UIs; commuters pick *"Seg a Sex"* or *"Todo dia"* in one tap | LOW | Quick-select chips (*Seg–Sex*, *Fins de semana*) in `AlarmEditorSheet` and compact subtitle on `HomeScreen` (e.g., *"Seg–Sex · 07:00–09:00"*). |
+| **Manual override & one-tap skip respect** | `SCHED-01` | If user manually stops monitoring during an active window (*"Parar monitoramento"*), the schedule does not immediately re-arm and fight them | MEDIUM | Track `manuallyDisarmedUntilMillis` or `armedBySchedule` flag so user intent always wins over automation. |
+| **Zero-nag calm update banner** | `UPD-01` | Never blocks the user from arming an alarm when they are rushing onto a bus | LOW | Non-blocking card/pill on `HomeScreen` (*"Nova versão v1.1.0 disponível"*) with dismiss/later option; never a forced modal on startup. |
 
 ### Anti-Features (Commonly Requested, Often Problematic)
 
-Features that appear useful on paper or exist in competitors, but undermine Cheguei's reliability, UX calm, or v1 scope.
+Features that seem appealing on paper but undermine reliability, calm UX, or Cheguei's zero-backend / sideload-first architecture.
 
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| **`ACCESS_BACKGROUND_LOCATION` ("Allow all the time") in MVP** | Seems standard for "background location apps" | Triggers intimidating Android 11+ system prompts, Play Store policy scrutiny, and user privacy distrust—unnecessary when alarms are started manually | Start monitoring explicitly in foreground via `ForegroundService` (`foregroundServiceType="location"`). |
-| **Android `GeofencingClient` API** | Advertised by Google as battery-efficient geofencing | Suffers 2–5 minute Doze/OEM batching delays, causing commuters to blow past their stop before triggering | Active `ForegroundService` with `FusedLocationProviderClient` + adaptive `PollingPolicy`. |
-| **Raw GPS Telemetry on Home (`±4 m`, lat/lng, provider)** | Power users ask for "diagnostics" | Creates visual clutter and cognitive anxiety for tired commuters; contradicts humanized design | Show only remaining distance and calm status; surface GPS warning only after >30s signal loss. |
-| **Recurring Weekday/Time Schedules (v1)** | Daily commuters want alarms to auto-arm Mon–Fri at 7:30 AM | Adds `AlarmManager` / `WorkManager` scheduling complexity, edge cases around holidays/remote days, and requires `ACCESS_BACKGROUND_LOCATION` | One-tap toggle on saved alarms ("Casa", "Trabalho") in v1; defer schedules to v2+. |
-| **Headphone-Only Audio Routing (v1)** | Popular transit etiquette request (don't disturb other passengers) | Audio routing edge cases (Bluetooth earbuds disconnecting mid-nap, silent failure if user thinks sound is playing) risk missed stops | Gradual fade-in + rhythmic vibration in v1; evaluate safe headphone routing with speaker fallback in v1.x. |
-| **Multi-Stop Chained Routes / Live Transit Timetables** | Appealing for complex transfers | Turns a focused, reliable alarm into a bloated transit navigation app requiring external GTFS/API dependencies | Allow quick toggling between saved single-stop alarms; keep focus on single active trip reliability. |
-| **User Accounts, Cloud Sync, Ads, or Paid Tiers** | Standard monetization/retention playbook | Violates Cheguei's core identity (100% free, ad-free, offline-first) and adds auth/backend overhead | Local-only Room + DataStore persistence. |
-| **Google Maps / Places Autocomplete API** | Familiar search bar UX | Requires Google Cloud billing account, API keys, and per-request fees | Tap-to-place pin on MapLibre + native Android `Geocoder` reverse geocoding. |
+| **Silent-only failure when headphones disconnect** | "I strictly never want speaker noise in public" | If Bluetooth earbuds run out of battery or fall out while sleeping, a silent alarm guarantees a missed stop—violating Cheguei's Core Value | Automatic fallback to speaker (with existing 6s fade-in) + vibration (`AUDIO-01`). |
+| **`WorkManager` for scheduled alarm arming** | Avoids `SCHEDULE_EXACT_ALARM` permission | `WorkManager` has a minimum 15-minute periodicity and defers execution during Doze mode; commuters would miss their morning window start | `AlarmManager.setExactAndAllowWhileIdle()` with exact-alarm permission check + `BootReceiver`. |
+| **Auto-downloading APKs in background on app launch** | "Feels seamless like Play Store" | Wastes mobile data on a commuter's train ride and fills `cacheDir` without consent | Check lightweight JSON metadata only (max 1x/24h), then download APK only on explicit user tap. |
+| **Google Play `REQUEST_INSTALL_PACKAGES` submission** | "Put the self-updater on Play Store too" | Google Play policy strictly prohibits `REQUEST_INSTALL_PACKAGES` for self-updating utility apps and rejects builds | Keep `UPD-01` + `REL-01` scoped to direct GitHub Releases sideload distribution (or separate flavor if Play Store is ever targeted). |
+| **Shizuku / Root silent install integration** | Bypasses Android's system package installer confirmation sheet | Adds brittle third-party IPC dependencies and security surface for minimal gain in a personal/portfolio app | Standard `FileProvider` + `Intent.ACTION_VIEW` system installer prompt. |
+| **Calendar / holiday API sync for schedules** | "Skip national holidays automatically" | Adds `READ_CALENDAR` permission or external API dependencies, violating offline-first & minimal-permission principles | Simple 1-tap toggle or manual disarm when off work. |
+| **Committing `.jks` keystore or passwords to Git** | "Convenient for CI/CD" | Exposes signing identity publicly on GitHub, allowing anyone to sign malicious updates that pass `UPD-01` signature checks | Keep `.jks` and `keystore.properties` strictly outside Git (`REL-01`). |
 
 ## Feature Dependencies
 
 ```
-[Foundation: Room + Hilt + DataStore]
-    ├──requires──> [Saved Alarms List & Quick Toggle]
-    │                  └──enhances──> [Home Monitoring Highlight Card]
-    └──requires──> [Modal Map Editor (MapLibre + Geocoder + 64-vertex GeoJSON)]
-                       └──requires──> [Adaptive Background Location Engine (ForegroundService + PollingPolicy + TriggerValidator)]
-                                          ├──requires──> [Persistent Monitoring Notification]
-                                          ├──requires──> [OEM Battery Optimization Guidance]
-                                          └──requires──> [Lock-Screen Alarm & Audio (FullScreenIntent + SlideToDismiss + Fade-In)]
-                                                             └──enhances──> [Debug Route Simulator (BuildConfig.DEBUG)]
+[REL-01: Fixed Keystore + gh release + checksum.txt]
+    └──enables──> [UPD-01: GitHub Releases Auto-Update + SHA-256 + FileProvider]
 
-[GeofencingClient] ──conflicts──> [Adaptive ForegroundService Polling]
-[ACCESS_BACKGROUND_LOCATION] ──conflicts──> [Zero-Friction Foreground-Only MVP Permissions]
+[AUDIO-01: Headphone Routing + Fallback]
+    ├──extends──> [v1.0 AlarmAudioController]
+    └──extends──> [v1.0 LocationAlarm / AlarmEntity / AlarmEditorSheet]
+
+[SCHED-01: Recurring Weekday/Time-Window]
+    ├──requires──> [Room Migration v1→v2 (AlarmEntity + ChegueiDatabase)]
+    ├──extends──> [v1.0 LocationServiceController & LocationMonitorService]
+    └──extends──> [v1.0 AlarmEditorSheet & HomeScreen]
+
+[UPD-01: In-App Auto-Update]
+    └──extends──> [v1.0 PreferencesDataStore & HomeScreen]
 ```
 
 ### Dependency Notes
 
-- **Location Engine requires Modal Map Editor + Foundation:** An alarm must exist in Room with coordinates, radius, and trigger mode (`ENTER`/`EXIT`) before `LocationMonitorService` can track it.
-- **Lock-Screen Alarm requires Location Engine:** `AlarmTriggerActivity` and `AlarmAudioController` are fired when `TriggerValidator` confirms 2 consecutive valid hits inside the target perimeter.
-- **Adaptive `PollingPolicy` + `TriggerValidator` enhance Reliability & Battery:** Together they eliminate both false wake-ups from GPS jitter and battery drain on long trips.
-- **`GeofencingClient` conflicts with Adaptive `ForegroundService`:** Mixing passive OS geofencing with active foreground polling creates duplicate triggers and unpredictable Doze delays.
+- **`UPD-01` depends on `REL-01`:** Android's package installer refuses to update an installed APK if the new APK's signing certificate differs from the installed one, and `UPD-01`'s SHA-256 check depends on `REL-01` uploading a matching `checksum.txt` asset alongside the release `.apk`.
+- **`AUDIO-01` and `SCHED-01` share a Room schema migration:** Both add fields to `AlarmEntity` (`headphoneOnly`, `scheduleEnabled`, `scheduleDaysMask`, `scheduleStartMinutes`, `scheduleEndMinutes`). Combining them into a single clean Room `Migration(1, 2)` avoids redundant database version bumps.
+- **`SCHED-01` relies on v1.0 `LocationServiceController`:** Rather than duplicating `LocationMonitorService` start/stop logic, the `BroadcastReceiver` triggered by `AlarmManager` delegates to `LocationServiceController` (preserving the single `StateFlow` `MonitorStateHolder` truth).
+- **Android 12–14+ `SCHEDULE_EXACT_ALARM` constraint:** `SCHED-01` requires `AlarmManager.canScheduleExactAlarms()` verification + Just-in-Time `Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` prompt when the user enables a schedule, otherwise `startForegroundService()` from the background will throw `ForegroundServiceStartNotAllowedException`.
 
-## MVP Definition
+## Milestone v1.1 Definition
 
-### Launch With (v1)
+### Include in v1.1
 
-Minimum viable product — aligned with Cheguei's 4-phase roadmap and core reliability promise.
+- [x] **`AUDIO-01`:** Per-alarm `headphoneOnly` toggle, `AudioManager.getDevices()` + `MediaPlayer.setPreferredDevice()` (API 28+), and `AudioDeviceCallback` automatic speaker fallback.
+- [x] **`SCHED-01`:** Weekday bitmask + start/end time window in `AlarmEditorSheet`, `AlarmManager.setExactAndAllowWhileIdle()` arm/disarm scheduling, `BOOT_COMPLETED` restoration, and manual-override respect.
+- [x] **`UPD-01`:** GitHub `releases/latest` check (24h `PreferencesDataStore` throttle + manual button), streaming download to `cacheDir`, SHA-256 verification, `canRequestPackageInstalls()` flow, and `FileProvider` install.
+- [x] **`REL-01`:** External `.jks` signing config (`keystore.properties` gitignored) + local publish script (`./gradlew assembleRelease` + `sha256sum` + `gh release create`).
 
-- [ ] **Foundation & Persistence** — Room (`AlarmEntity`, `AlarmDao`, `AlarmRepository`), DataStore Preferences, Hilt DI, Material 3 Dark Mode.
-- [ ] **Home Screen** — Active monitoring highlight card (radar pulse, nickname, remaining distance), saved alarms list with toggle/edit, single `+` FAB.
-- [ ] **Modal Map Editor** — `ModalBottomSheet` with MapLibre `MapView`, touch-conflict prevention, tap-to-place pin, 64-vertex spherical GeoJSON radius polygon, distance slider (200m–5000m), `Ao chegar`/`Ao sair` selector, gradual sound & vibration switches, native `Geocoder`.
-- [ ] **Adaptive Background Location Engine** — `LocationMonitorService` (`foregroundServiceType="location"`), `FusedLocationProviderClient`, `PollingPolicy`, `TriggerValidator` (accuracy + 2 consecutive hits), `MonitorStateHolder` (`StateFlow`), persistent notification, OEM battery optimization prompt.
-- [ ] **Lock-Screen Alarm & Audio** — `AlarmTriggerActivity` (`FullScreenIntent`, lock-screen flags), `SlideToDismiss`, `AlarmAudioController` (`USAGE_ALARM`, 5–8s fade-in, rhythmic vibration), plus `BuildConfig.DEBUG` route simulator.
+### Defer to v2+
 
-### Add After Validation (v1.x)
-
-Features to consider once v1 real-world commute reliability is proven.
-
-- [ ] **Headphone-Only Mode with Speaker Fallback** — Add when commuters validate v1 audio behavior and request Bluetooth-only alerts (with automatic speaker fallback if headphones disconnect).
-- [ ] **Address Search Bar (Offline/Native Geocoder)** — Add if tap-to-place on map proves slow for unfamiliar destinations, using free `Geocoder.getFromLocationName()` without Places API billing.
-- [ ] **Vibration-Only / Rush Hour Preset** — Quick toggle for crowded metro/bus rides where audio is undesirable.
-
-### Future Consideration (v2+)
-
-Features to defer until core product-market fit and reliability metrics are established.
-
-- [ ] **Recurring Weekday/Time Schedules** — Auto-arming "Casa" or "Trabalho" on commute days (requires `AlarmManager` + background location permission reassessment).
-- [ ] **Subway / Tunnel Dead-Reckoning** — Speed/heading extrapolation or cell-tower fallback when GPS drops underground.
-- [ ] **Custom Ringtone Picker** — Allow users to pick their own gentle wake-up tone beyond the built-in alarm sound.
+- **Dead-reckoning / tunnel trajectory estimation (`LOC-V2-01`):** Already deferred in `PROJECT.md`; requires inertial sensor calibration.
+- **Multi-stop / chained transfer alarms:** High UI & state-machine complexity; single-destination alarms cover primary commute use cases.
+- **Time failsafe backup timer:** Useful edge case, but adds extra configuration clutter to `AlarmEditorSheet` — evaluate after v1.1 daily commute feedback.
 
 ## Feature Prioritization Matrix
 
 | Feature | User Value | Implementation Cost | Priority |
 |---------|------------|---------------------|----------|
-| Adaptive Background Location Engine (`ForegroundService` + `PollingPolicy` + `TriggerValidator`) | HIGH | HIGH | P1 |
-| Lock-Screen Alarm (`FullScreenIntent` + `SlideToDismiss` + `USAGE_ALARM` fade-in) | HIGH | MEDIUM | P1 |
-| Modal Map Editor (MapLibre + 64-vertex GeoJSON + `Geocoder`) | HIGH | HIGH | P1 |
-| Humanized Home Screen (Active Card + Saved Alarms Toggle) | HIGH | MEDIUM | P1 |
-| OEM Battery Optimization Guidance | HIGH | LOW | P1 |
-| Debug Route Simulator (`BuildConfig.DEBUG`) | MEDIUM | MEDIUM | P1 |
-| Headphone-Only Mode (with speaker fallback) | MEDIUM | MEDIUM | P2 |
-| Native Geocoder Text Search | MEDIUM | LOW | P2 |
-| Recurring Weekday Schedules | MEDIUM | HIGH | P3 |
-| Underground Tunnel Dead-Reckoning | LOW | HIGH | P3 |
-
-**Priority key:**
-- P1: Must have for launch (v1)
-- P2: Should have, add after v1 validation (v1.x)
-- P3: Nice to have, future consideration (v2+)
+| `REL-01` Fixed keystore + publish script | HIGH (enables safe upgrades) | LOW | P1 |
+| `AUDIO-01` Headphone-only routing + fallback | HIGH (core commuter pain point) | MEDIUM | P1 |
+| `SCHED-01` Weekday/time-window auto-arm/disarm | HIGH (eliminates daily manual arming) | HIGH | P1 |
+| `UPD-01` GitHub Releases in-app updater | MEDIUM (convenience for sideloaders) | MEDIUM | P1 |
 
 ## Competitor Feature Analysis
 
-| Feature | Wake Me There (MapFactor) | Don't Miss the Stop | GPS Alarm (Mapfulness) | Cheguei (Our Approach) |
-|---------|---------------------------|---------------------|------------------------|------------------------|
-| **Pricing / Ads** | Free with ads / paid upgrade | Freemium | Freemium | **100% Free, Ad-Free, Zero-API-Key** |
-| **Map & Search** | Proprietary / OSM | Google Maps / Offline | Google Maps link share | **MapLibre + OpenFreeMap Dark + Native Geocoder** |
-| **Background Engine** | Configurable polling | Offline GPS + cell | GPS + auto-zoom | **Adaptive `ForegroundService` (`PollingPolicy` + `TriggerValidator`)** |
-| **Entry / Exit Triggers** | Yes (On-Entry & On-Leave) | On-Entry + Multi-stop | On-Entry | **Yes (*"Avise ao chegar"* / *"Avise ao sair"*)** |
-| **UX / Copy Tone** | Functional / Technical | Utility-focused | Feature-dense / TTS | **Humanized commuter UX (nicknames, calm status, zero clutter)** |
-| **Dismissal UX** | Standard alarm button | Standard dismiss | Voice/TTS + dismiss | **Sleepy-safe `SlideToDismiss` + 5–8s gradual fade-in** |
-| **Headphone Mode** | No | Yes | Partial | **Deferred to v1.x (focus v1 on fail-safe wake-up)** |
-| **Recurring Schedules** | Time + Distance hybrid | Yes (weekly) | No | **Deferred to v2+ (one-tap saved alarm toggle in v1)** |
+| Feature | Generic Geofence Apps (e.g., *DestMate*, *LocReminder*) | FOSS Sideload Updaters (e.g., *Obtainium*) | Cheguei v1.1 Approach |
+|---------|---------------------------------------------------------|--------------------------------------------|-----------------------|
+| **Headphone Audio Routing** | Rare; most blast speaker or rely on system media volume | N/A | Explicit per-alarm `headphoneOnly` toggle + `setPreferredDevice()` + `AudioDeviceCallback` speaker fallback with 6s fade-in. |
+| **Commute Scheduling** | Often absent or buried in complex rule builders | N/A | Simple weekday chips + start/end time window in `AlarmEditorSheet`, backed by exact `AlarmManager` + `BOOT_COMPLETED`. |
+| **Self-Updating** | Play Store only (ads/IAPs) | Full external meta-manager with regex asset rules & optional Shizuku | Lightweight built-in GitHub `releases/latest` check (24h throttle), SHA-256 verification, and calm non-blocking Home banner. |
 
 ## Sources
 
-- `PROJECT.md` — Cheguei vision, constraints, humanized UX philosophy, and 4-phase architecture (Confidence: HIGH)
-- Competitor & Google Play feature analysis: *Wake Me There* (MapFactor), *Don't Miss the Stop: GPS Alarm*, *Naplarm*, *GPS Alarm* (Mapfulness) via web search (Confidence: MEDIUM)
-- User review & Android power-management pain point analysis (Doze Mode, Xiaomi/Samsung OEM task killers, battery drain vs. missed triggers) via web search (Confidence: MEDIUM)
+- Android Developers: `AudioManager.getDevices()`, `AudioDeviceCallback`, `MediaPlayer.setPreferredDevice()` (API 28+ routing) — verified via WebSearch (MEDIUM confidence)
+- Android Developers: Background Foreground Service start restrictions & `SCHEDULE_EXACT_ALARM` exemption on Android 12–14+ — verified via WebSearch (MEDIUM confidence)
+- Android Developers & FOSS Sideloading Patterns: `FileProvider`, `REQUEST_INSTALL_PACKAGES`, `canRequestPackageInstalls()`, SHA-256 verification, and GitHub Releases updater UX — verified via WebSearch (MEDIUM confidence)
+- Commuter location-alarm UX patterns (*Don't Miss the Stop*, *DestMate*, *LocReminder*) — verified via WebSearch (MEDIUM confidence)
 
 ---
-*Feature research for: Cheguei (Humanized Android Location-Based Alarm)*
+*Feature research for: Cheguei v1.1 (AUDIO-01, SCHED-01, UPD-01, REL-01)*
 *Researched: 2026-12-29*

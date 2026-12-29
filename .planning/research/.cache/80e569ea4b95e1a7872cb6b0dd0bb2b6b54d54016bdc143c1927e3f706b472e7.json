@@ -1,0 +1,1 @@
+{"content":"Android 14+ blocks starting foregroundServiceType=location from background BroadcastReceiver/AlarmManager unless ACCESS_BACKGROUND_LOCATION is granted or user opens a foreground Activity/notification action.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-12-29T20:33:00.246Z","ttl":86400000,"kind":"web"}
