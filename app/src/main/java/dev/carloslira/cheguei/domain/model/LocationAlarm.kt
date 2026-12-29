@@ -11,5 +11,11 @@ data class LocationAlarm(
     val isEnabled: Boolean = true,
     val gradualVolume: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val headphoneOnly: Boolean = false,
+    val scheduleEnabled: Boolean = false,
+    val scheduleDaysMask: Int = 0,
+    val scheduleStartMinutes: Int = 0,
+    val scheduleEndMinutes: Int = 0,
+    val armedBySchedule: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )

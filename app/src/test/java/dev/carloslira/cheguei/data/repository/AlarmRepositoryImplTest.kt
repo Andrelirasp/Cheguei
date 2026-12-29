@@ -158,4 +158,39 @@ class AlarmRepositoryImplTest {
         }
         coVerify(exactly = 0) { alarmDao.upsert(any()) }
     }
+
+    @Test
+    fun `observeAlarms and upsert map headphoneOnly and schedule fields round-trip`() = runTest {
+        val entitySlot = slot<AlarmEntity>()
+        coEvery { alarmDao.upsert(capture(entitySlot)) } returns 7L
+
+        val domainAlarm = LocationAlarm(
+            id = 7L,
+            label = "Metro Consolação",
+            address = "Av. Paulista",
+            latitude = -23.558,
+            longitude = -46.660,
+            radiusMeters = 400,
+            headphoneOnly = true,
+            scheduleEnabled = true,
+            scheduleDaysMask = 0b0111110,
+            scheduleStartMinutes = 480,
+            scheduleEndMinutes = 1080,
+            armedBySchedule = true,
+            createdAt = 2000L,
+        )
+
+        repository.upsert(domainAlarm)
+
+        assertEquals(true, entitySlot.captured.headphoneOnly)
+        assertEquals(true, entitySlot.captured.scheduleEnabled)
+        assertEquals(0b0111110, entitySlot.captured.scheduleDaysMask)
+        assertEquals(480, entitySlot.captured.scheduleStartMinutes)
+        assertEquals(1080, entitySlot.captured.scheduleEndMinutes)
+        assertEquals(true, entitySlot.captured.armedBySchedule)
+
+        every { alarmDao.observeAllAlarms() } returns flowOf(listOf(entitySlot.captured))
+        val mapped = repository.observeAlarms().first().single()
+        assertEquals(domainAlarm, mapped)
+    }
 }

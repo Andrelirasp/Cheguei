@@ -26,7 +26,7 @@ object DatabaseModule {
         context,
         ChegueiDatabase::class.java,
         "cheguei.db",
-    ).build()
+    ).addMigrations(ChegueiDatabase.MIGRATION_1_2).build()
 
     @Provides
     @Singleton

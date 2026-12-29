@@ -59,6 +59,12 @@ private fun AlarmEntity.toDomain(): LocationAlarm = LocationAlarm(
     isEnabled = isEnabled,
     gradualVolume = gradualVolume,
     vibrationEnabled = vibrationEnabled,
+    headphoneOnly = headphoneOnly,
+    scheduleEnabled = scheduleEnabled,
+    scheduleDaysMask = scheduleDaysMask,
+    scheduleStartMinutes = scheduleStartMinutes,
+    scheduleEndMinutes = scheduleEndMinutes,
+    armedBySchedule = armedBySchedule,
     createdAt = createdAt,
 )
 
@@ -73,5 +79,11 @@ private fun LocationAlarm.toEntity(): AlarmEntity = AlarmEntity(
     isEnabled = isEnabled,
     gradualVolume = gradualVolume,
     vibrationEnabled = vibrationEnabled,
+    headphoneOnly = headphoneOnly,
+    scheduleEnabled = scheduleEnabled,
+    scheduleDaysMask = scheduleDaysMask,
+    scheduleStartMinutes = scheduleStartMinutes,
+    scheduleEndMinutes = scheduleEndMinutes,
+    armedBySchedule = armedBySchedule,
     createdAt = createdAt,
 )

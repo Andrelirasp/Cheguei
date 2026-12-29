@@ -23,6 +23,18 @@ data class AlarmEntity(
     val gradualVolume: Boolean = true,
     @ColumnInfo(name = "vibration_enabled")
     val vibrationEnabled: Boolean = true,
+    @ColumnInfo(name = "headphone_only")
+    val headphoneOnly: Boolean = false,
+    @ColumnInfo(name = "schedule_enabled")
+    val scheduleEnabled: Boolean = false,
+    @ColumnInfo(name = "schedule_days_mask")
+    val scheduleDaysMask: Int = 0,
+    @ColumnInfo(name = "schedule_start_minutes")
+    val scheduleStartMinutes: Int = 0,
+    @ColumnInfo(name = "schedule_end_minutes")
+    val scheduleEndMinutes: Int = 0,
+    @ColumnInfo(name = "armed_by_schedule")
+    val armedBySchedule: Boolean = false,
     @ColumnInfo(name = "created_at")
     val createdAt: Long = System.currentTimeMillis(),
 )
