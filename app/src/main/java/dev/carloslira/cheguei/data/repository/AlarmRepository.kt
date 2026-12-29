@@ -14,5 +14,11 @@ interface AlarmRepository {
 
     suspend fun disableAll()
 
+    suspend fun armBySchedule(id: Long)
+
+    suspend fun disarmIfArmedBySchedule(id: Long)
+
+    suspend fun getScheduledAlarms(): List<LocationAlarm>
+
     suspend fun deleteById(id: Long)
 }

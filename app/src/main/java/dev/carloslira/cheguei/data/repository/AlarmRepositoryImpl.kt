@@ -43,6 +43,17 @@ class AlarmRepositoryImpl @Inject constructor(
         alarmDao.disableAll()
     }
 
+    override suspend fun armBySchedule(id: Long) {
+        alarmDao.armBySchedule(id)
+    }
+
+    override suspend fun disarmIfArmedBySchedule(id: Long) {
+        alarmDao.disarmIfArmedBySchedule(id)
+    }
+
+    override suspend fun getScheduledAlarms(): List<LocationAlarm> =
+        alarmDao.getScheduledAlarms().map { it.toDomain() }
+
     override suspend fun deleteById(id: Long) {
         alarmDao.deleteById(id)
     }
