@@ -22,11 +22,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Modal Map Editor
 
-- [ ] **EDIT-01**: User creates or edits an alarm inside a single `ModalBottomSheet` over Home hosting MapLibre `13.7.1` (`MapView` with `textureMode(true)`, OpenFreeMap Dark style, zero API key) without vertical pan gesture conflicts.
-- [ ] **EDIT-02**: User taps the map to place a pin and sees the street address auto-filled via native Android `Geocoder` (with non-blocking timeout and offline fallback).
-- [ ] **EDIT-03**: User adjusts trigger radius (200m–5000m) via slider and sees the geographic meter-accurate perimeter update at 60fps using `GeoJsonSource` + 64-vertex spherical `Polygon` (`FillLayer` + `LineLayer`).
-- [ ] **EDIT-04**: User enters a short nickname (e.g., "Casa", "Trabalho"), chooses *"Avise ao chegar"* (`ENTER`) or *"Avise ao sair"* (`EXIT`), and toggles *Som gradual* and *Vibração* in the same sheet.
-- [ ] **EDIT-05**: User can save or delete the alarm directly from the modal editor.
+- [x] **EDIT-01**: User creates or edits an alarm inside a single `ModalBottomSheet` over Home hosting MapLibre `13.7.1` (`MapView` with `textureMode(true)`, OpenFreeMap Dark style, zero API key) without vertical pan gesture conflicts.
+- [x] **EDIT-02**: User taps the map to place a pin and sees the street address auto-filled via native Android `Geocoder` (with non-blocking timeout and offline fallback).
+- [x] **EDIT-03**: User adjusts trigger radius (200m–5000m) via slider and sees the geographic meter-accurate perimeter update at 60fps using `GeoJsonSource` + 64-vertex spherical `Polygon` (`FillLayer` + `LineLayer`).
+- [x] **EDIT-04**: User enters a short nickname (e.g., "Casa", "Trabalho"), chooses *"Avise ao chegar"* (`ENTER`) or *"Avise ao sair"* (`EXIT`), and toggles *Som gradual* and *Vibração* in the same sheet.
+- [x] **EDIT-05**: User can save or delete the alarm directly from the modal editor.
 
 ### Adaptive Background Location Engine
 
@@ -84,11 +84,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | HOME-02 | Phase 1 | Complete |
 | HOME-03 | Phase 1 | Complete |
 | HOME-04 | Phase 1 | Complete |
-| EDIT-01 | Phase 2 | Pending |
-| EDIT-02 | Phase 2 | Pending |
-| EDIT-03 | Phase 2 | Pending |
-| EDIT-04 | Phase 2 | Pending |
-| EDIT-05 | Phase 2 | Pending |
+| EDIT-01 | Phase 2 | Complete |
+| EDIT-02 | Phase 2 | Complete |
+| EDIT-03 | Phase 2 | Complete |
+| EDIT-04 | Phase 2 | Complete |
+| EDIT-05 | Phase 2 | Complete |
 | LOC-01 | Phase 3 | Pending |
 | LOC-02 | Phase 3 | Pending |
 | LOC-03 | Phase 3 | Pending |
