@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Foundation, Persistence & Reactive Home** - Project setup (AGP 9.1.1, Kotlin 2.2.10, Hilt, Room, DataStore) and calm state-driven Home screen (completed 2026-12-29)
 - [x] **Phase 2: Modal Map Editor & Geo Math** - Single `ModalBottomSheet` MapLibre editor, native `Geocoder`, and 64-vertex spherical radius polygon (completed 2026-12-29)
 - [x] **Phase 3: Adaptive Background Location Engine** - `LocationMonitorService` (`FusedLocationProviderClient`), distance-adaptive `PollingPolicy`, `TriggerValidator`, and OEM battery/permission guidance (completed 2026-12-29)
-- [ ] **Phase 4: Lock-Screen Trigger, Audio & Debug Simulator** - `FullScreenIntent` `AlarmTriggerActivity`, `SlideToDismiss`, gradual `USAGE_ALARM` audio/vibration, and `MockRouteSimulator`
+- [x] **Phase 4: Lock-Screen Trigger, Audio & Debug Simulator** - `FullScreenIntent` `AlarmTriggerActivity`, `SlideToDismiss`, gradual `USAGE_ALARM` audio/vibration, and `MockRouteSimulator` (completed 2026-12-29)
 
 ## Phase Details
 
@@ -91,17 +91,17 @@ Plans:
   2. Trigger screen displays an animated pulse, large destination nickname, and a `SlideToDismiss` gesture while `AlarmAudioController` plays `USAGE_ALARM` audio (5–8s gradual fade-in) and rhythmic vibration, bypassing Silent/DND mode.
   3. Completing `SlideToDismiss` immediately stops audio and vibration, disables the triggered alarm in Room, and stops `LocationMonitorService` when no other alarms remain active.
   4. In `BuildConfig.DEBUG` builds, `MockRouteSimulator` lets the developer inject simulated route coordinates to verify the complete tracking-to-lock-screen-trigger flow without riding transit.
-**Plans:** 3 plans
+**Plans:** 3/3 plans complete
 
 Plans:
 **Wave 1**
-- [ ] 04-01-PLAN.md — `AlarmAudioController` (`USAGE_ALARM` 6s fade-in + `VibratorManager`), silent `arrival_alarm_channel` + `setFullScreenIntent`, and `LocationMonitorService` trigger bridge
+- [x] 04-01-PLAN.md — `AlarmAudioController` (`USAGE_ALARM` 6s fade-in + `VibratorManager`), silent `arrival_alarm_channel` + `setFullScreenIntent`, and `LocationMonitorService` trigger bridge
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 04-02-PLAN.md — `AlarmTriggerActivity` lock-screen UI, `SlideToDismiss` (`>= 85%`) + `BackHandler`, `AlarmTriggerViewModel` cleanup, and Android 14+ `canUseFullScreenIntent()` Home banner
+- [x] 04-02-PLAN.md — `AlarmTriggerActivity` lock-screen UI, `SlideToDismiss` (`>= 85%`) + `BackHandler`, `AlarmTriggerViewModel` cleanup, and Android 14+ `canUseFullScreenIntent()` Home banner
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 04-03-PLAN.md — `BuildConfig.DEBUG` `MockRouteSimulator`, `ACTION_INJECT_MOCK_LOCATION` in `LocationMonitorService`, and `DebugSimulatorSheet`
+- [x] 04-03-PLAN.md — `BuildConfig.DEBUG` `MockRouteSimulator`, `ACTION_INJECT_MOCK_LOCATION` in `LocationMonitorService`, and `DebugSimulatorSheet`
 **UI hint**: yes
 
 ## Progress
@@ -114,4 +114,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Foundation, Persistence & Reactive Home | 5/5 | Complete    | 2026-12-29 |
 | 2. Modal Map Editor & Geo Math | 3/3 | Complete    | 2026-12-29 |
 | 3. Adaptive Background Location Engine | 3/3 | Complete    | 2026-12-29 |
-| 4. Lock-Screen Trigger, Audio & Debug Simulator | 0/TBD | Not started | - |
+| 4. Lock-Screen Trigger, Audio & Debug Simulator | 3/3 | Complete    | 2026-12-29 |

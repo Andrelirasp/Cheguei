@@ -38,11 +38,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Lock-Screen Trigger, Audio & Debug Simulator
 
-- [ ] **TRIG-01**: When `TriggerValidator` confirms arrival/exit, the service posts an `IMPORTANCE_HIGH` notification (with `setSound(null, null)` on the channel) and `setFullScreenIntent` launching `AlarmTriggerActivity` even on locked screens (`setShowWhenLocked`, `setTurnScreenOn`, `FLAG_KEEP_SCREEN_ON`).
-- [ ] **TRIG-02**: User sees a clean trigger screen with animated pulse, large destination nickname, and a `SlideToDismiss` gesture to prevent accidental groggy-tap dismissal.
-- [ ] **TRIG-03**: `AlarmAudioController` plays audio on `AudioAttributes.USAGE_ALARM` (bypassing Silent/DND) with a 5–8s gradual fade-in (`0.1f` to target) and rhythmic `VibratorManager` waveform.
-- [ ] **TRIG-04**: Completing `SlideToDismiss` stops audio/vibration immediately, disables the alarm in Room, and stops `LocationMonitorService` if no other alarms remain active.
-- [ ] **TRIG-05**: In `BuildConfig.DEBUG` builds, a `MockRouteSimulator` allows injecting mock coordinates to test the full end-to-end trigger flow without riding transit.
+- [x] **TRIG-01**: When `TriggerValidator` confirms arrival/exit, the service posts an `IMPORTANCE_HIGH` notification (with `setSound(null, null)` on the channel) and `setFullScreenIntent` launching `AlarmTriggerActivity` even on locked screens (`setShowWhenLocked`, `setTurnScreenOn`, `FLAG_KEEP_SCREEN_ON`).
+- [x] **TRIG-02**: User sees a clean trigger screen with animated pulse, large destination nickname, and a `SlideToDismiss` gesture to prevent accidental groggy-tap dismissal.
+- [x] **TRIG-03**: `AlarmAudioController` plays audio on `AudioAttributes.USAGE_ALARM` (bypassing Silent/DND) with a 5–8s gradual fade-in (`0.1f` to target) and rhythmic `VibratorManager` waveform.
+- [x] **TRIG-04**: Completing `SlideToDismiss` stops audio/vibration immediately, disables the alarm in Room, and stops `LocationMonitorService` if no other alarms remain active.
+- [x] **TRIG-05**: In `BuildConfig.DEBUG` builds, a `MockRouteSimulator` allows injecting mock coordinates to test the full end-to-end trigger flow without riding transit.
 
 ## v2 Requirements
 
@@ -94,11 +94,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LOC-03 | Phase 3 | Complete |
 | LOC-04 | Phase 3 | Complete |
 | LOC-05 | Phase 3 | Complete |
-| TRIG-01 | Phase 4 | Pending |
-| TRIG-02 | Phase 4 | Pending |
-| TRIG-03 | Phase 4 | Pending |
-| TRIG-04 | Phase 4 | Pending |
-| TRIG-05 | Phase 4 | Pending |
+| TRIG-01 | Phase 4 | Complete |
+| TRIG-02 | Phase 4 | Complete |
+| TRIG-03 | Phase 4 | Complete |
+| TRIG-04 | Phase 4 | Complete |
+| TRIG-05 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 22 total
