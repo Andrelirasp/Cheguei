@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation, Persistence & Reactive Home** - Project setup (AGP 9.1.1, Kotlin 2.2.10, Hilt, Room, DataStore) and calm state-driven Home screen (completed 2026-12-29)
 - [x] **Phase 2: Modal Map Editor & Geo Math** - Single `ModalBottomSheet` MapLibre editor, native `Geocoder`, and 64-vertex spherical radius polygon (completed 2026-12-29)
-- [ ] **Phase 3: Adaptive Background Location Engine** - `LocationMonitorService` (`FusedLocationProviderClient`), distance-adaptive `PollingPolicy`, `TriggerValidator`, and OEM battery/permission guidance
+- [x] **Phase 3: Adaptive Background Location Engine** - `LocationMonitorService` (`FusedLocationProviderClient`), distance-adaptive `PollingPolicy`, `TriggerValidator`, and OEM battery/permission guidance (completed 2026-12-29)
 - [ ] **Phase 4: Lock-Screen Trigger, Audio & Debug Simulator** - `FullScreenIntent` `AlarmTriggerActivity`, `SlideToDismiss`, gradual `USAGE_ALARM` audio/vibration, and `MockRouteSimulator`
 
 ## Phase Details
@@ -74,12 +74,12 @@ Plans:
   2. Service dynamically scales polling intervals and accuracy via `PollingPolicy` based on distance to the perimeter edge (>5 km, 1–5 km, <1 km).
   3. `TriggerValidator` rejects stale, inaccurate, or impossible-speed fixes and requires 2 consecutive valid hits before confirming arrival or exit.
   4. User is guided through runtime location/notification permissions and sees friendly OEM battery-optimization guidance whenever `PowerManager.isIgnoringBatteryOptimizations()` is `false`.
-**Plans:** 3 plans
+**Plans:** 3/3 plans complete
 
 Plans:
-- [ ] 03-01-PLAN.md — Play Services Location dependencies, `AlarmRepository.disableAll()`, `PollingPolicy`, and `TriggerValidator`
-- [ ] 03-02-PLAN.md — `LocationMonitorService`, `LocationServiceController`, persistent notification with *"Parar"*, and Phase 3 trigger bridge
-- [ ] 03-03-PLAN.md — Just-in-Time runtime permissions, ViewModel service sync, and discreet OEM battery banner
+- [x] 03-01-PLAN.md — Play Services Location dependencies, `AlarmRepository.disableAll()`, `PollingPolicy`, and `TriggerValidator`
+- [x] 03-02-PLAN.md — `LocationMonitorService`, `LocationServiceController`, persistent notification with *"Parar"*, and Phase 3 trigger bridge
+- [x] 03-03-PLAN.md — Just-in-Time runtime permissions, ViewModel service sync, and discreet OEM battery banner
 
 ### Phase 4: Lock-Screen Trigger, Audio & Debug Simulator
 **Goal:** Users are reliably woken on locked or silenced devices with gradual alarm audio, sleepy-safe dismissal, and an end-to-end debug route simulator.
@@ -103,5 +103,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Foundation, Persistence & Reactive Home | 5/5 | Complete    | 2026-12-29 |
 | 2. Modal Map Editor & Geo Math | 3/3 | Complete    | 2026-12-29 |
-| 3. Adaptive Background Location Engine | 0/TBD | Not started | - |
+| 3. Adaptive Background Location Engine | 3/3 | Complete    | 2026-12-29 |
 | 4. Lock-Screen Trigger, Audio & Debug Simulator | 0/TBD | Not started | - |

@@ -30,11 +30,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Adaptive Background Location Engine
 
-- [ ] **LOC-01**: Enabling an alarm starts `LocationMonitorService` (`foregroundServiceType="location"`, `START_STICKY`) using `FusedLocationProviderClient` (never `GeofencingClient` or `ACCESS_BACKGROUND_LOCATION`).
-- [ ] **LOC-02**: Service applies adaptive `PollingPolicy` based on distance to the perimeter edge (>5 km: `BALANCED_POWER_ACCURACY` 30–60s; 1–5 km: `HIGH_ACCURACY` 10–15s; <1 km: `HIGH_ACCURACY` 2–3s).
-- [ ] **LOC-03**: `TriggerValidator` filters invalid fixes (age >15s via `elapsedRealtimeNanos`, `accuracy > 100f` or `> radiusMeters / 2`, impossible speed) and requires 2 consecutive valid hits before triggering.
-- [ ] **LOC-04**: User sees a reassuring persistent notification (*"Monitorando • Faltam X km para [Destino]"*) with a quick action to stop monitoring.
-- [ ] **LOC-05**: User is guided through runtime permissions (`ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`) and receives friendly OEM battery optimization guidance when `PowerManager.isIgnoringBatteryOptimizations()` is `false`.
+- [x] **LOC-01**: Enabling an alarm starts `LocationMonitorService` (`foregroundServiceType="location"`, `START_STICKY`) using `FusedLocationProviderClient` (never `GeofencingClient` or `ACCESS_BACKGROUND_LOCATION`).
+- [x] **LOC-02**: Service applies adaptive `PollingPolicy` based on distance to the perimeter edge (>5 km: `BALANCED_POWER_ACCURACY` 30–60s; 1–5 km: `HIGH_ACCURACY` 10–15s; <1 km: `HIGH_ACCURACY` 2–3s).
+- [x] **LOC-03**: `TriggerValidator` filters invalid fixes (age >15s via `elapsedRealtimeNanos`, `accuracy > 100f` or `> radiusMeters / 2`, impossible speed) and requires 2 consecutive valid hits before triggering.
+- [x] **LOC-04**: User sees a reassuring persistent notification (*"Monitorando • Faltam X km para [Destino]"*) with a quick action to stop monitoring.
+- [x] **LOC-05**: User is guided through runtime permissions (`ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`) and receives friendly OEM battery optimization guidance when `PowerManager.isIgnoringBatteryOptimizations()` is `false`.
 
 ### Lock-Screen Trigger, Audio & Debug Simulator
 
@@ -89,11 +89,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EDIT-03 | Phase 2 | Complete |
 | EDIT-04 | Phase 2 | Complete |
 | EDIT-05 | Phase 2 | Complete |
-| LOC-01 | Phase 3 | Pending |
-| LOC-02 | Phase 3 | Pending |
-| LOC-03 | Phase 3 | Pending |
-| LOC-04 | Phase 3 | Pending |
-| LOC-05 | Phase 3 | Pending |
+| LOC-01 | Phase 3 | Complete |
+| LOC-02 | Phase 3 | Complete |
+| LOC-03 | Phase 3 | Complete |
+| LOC-04 | Phase 3 | Complete |
+| LOC-05 | Phase 3 | Complete |
 | TRIG-01 | Phase 4 | Pending |
 | TRIG-02 | Phase 4 | Pending |
 | TRIG-03 | Phase 4 | Pending |
