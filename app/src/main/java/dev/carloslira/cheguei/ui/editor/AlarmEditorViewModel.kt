@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.carloslira.cheguei.data.geo.AddressSearchResult
 import dev.carloslira.cheguei.data.geo.ReverseGeocoder
 import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
@@ -64,10 +65,12 @@ class AlarmEditorViewModel internal constructor(
 
     private var openJob: Job? = null
     private var geocodeJob: Job? = null
+    private var searchJob: Job? = null
 
     fun openFor(target: EditorTarget) {
         openJob?.cancel()
         geocodeJob?.cancel()
+        searchJob?.cancel()
 
         val hasPermission = hasLocationPermissionProvider()
         openJob = viewModelScope.launch {
@@ -139,6 +142,54 @@ class AlarmEditorViewModel internal constructor(
         if (!hasLocationPermissionProvider()) return
         val coords = lastKnownLocationProvider() ?: return
         onCoordinateSelected(coords.first, coords.second)
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        _uiState.update {
+            it.copy(
+                searchQuery = query.take(AlarmEditorUiState.MAX_ADDRESS_LENGTH),
+                searchError = false,
+                searchResults = if (query.isBlank()) emptyList() else it.searchResults,
+            )
+        }
+    }
+
+    fun onSearchAddressSubmit() {
+        val query = _uiState.value.searchQuery.trim()
+        if (query.isEmpty()) return
+
+        searchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                isSearchingAddress = true,
+                searchError = false,
+            )
+        }
+        searchJob = viewModelScope.launch {
+            val results = reverseGeocoder.searchAddresses(query)
+            _uiState.update {
+                it.copy(
+                    isSearchingAddress = false,
+                    searchResults = results,
+                    searchError = results.isEmpty(),
+                )
+            }
+        }
+    }
+
+    fun onSearchResultSelected(result: AddressSearchResult) {
+        geocodeJob?.cancel()
+        _uiState.update {
+            it.copy(
+                latitude = result.latitude,
+                longitude = result.longitude,
+                address = result.displayAddress.take(AlarmEditorUiState.MAX_ADDRESS_LENGTH),
+                searchQuery = "",
+                searchResults = emptyList(),
+                searchError = false,
+                isGeocoding = false,
+            )
+        }
     }
 
     fun onLabelChanged(value: String) {

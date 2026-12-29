@@ -14,6 +14,10 @@
     <string name="home_alarm_radius">Área de %1$s</string>
     <string name="editor_title_create">Novo alarme</string>
     <string name="editor_title_edit">Editar alarme</string>
+    <string name="editor_search_placeholder">Buscar rua, estação ou local</string>
+    <string name="editor_search_submit_cd">Buscar endereço</string>
+    <string name="editor_search_clear_cd">Limpar busca</string>
+    <string name="editor_search_no_results">Não encontramos esse endereço. Tente ser mais específico ou toque no mapa.</string>
     <string name="editor_map_empty_prompt">Toque no mapa para marcar o ponto</string>
     <string name="editor_geocoding_loading">Buscando endereço…</string>
     <string name="editor_coordinates_fallback">Ponto marcado (%1$s). Dê um nome para reconhecê-lo fácil.</string>

@@ -15,16 +15,24 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 
+data class AddressSearchResult(
+    val displayAddress: String,
+    val latitude: Double,
+    val longitude: Double,
+)
+
 @Singleton
 class ReverseGeocoder internal constructor(
     private val isGeocoderPresent: () -> Boolean,
     private val lookupAddress: suspend (Double, Double) -> Address?,
+    private val lookupByName: suspend (String, Int) -> List<Address> = { _, _ -> emptyList() },
 ) {
 
     @Inject
     constructor(@ApplicationContext context: Context) : this(
         isGeocoderPresent = { Geocoder.isPresent() },
         lookupAddress = { lat, lng -> platformLookup(context, lat, lng) },
+        lookupByName = { query, maxResults -> platformSearch(context, query, maxResults) },
     )
 
     suspend fun reverseGeocode(lat: Double, lng: Double): String? {
@@ -41,6 +49,31 @@ class ReverseGeocoder internal constructor(
         } ?: return null
 
         return formatAddress(address)
+    }
+
+    suspend fun searchAddresses(query: String, maxResults: Int = 5): List<AddressSearchResult> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty() || !isGeocoderPresent()) return emptyList()
+
+        val addresses = withTimeoutOrNull(GEOCODE_TIMEOUT_MS) {
+            try {
+                lookupByName(trimmed, maxResults)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } ?: return emptyList()
+
+        return addresses.mapNotNull { address ->
+            if (!address.hasLatitude() || !address.hasLongitude()) return@mapNotNull null
+            val formatted = formatAddress(address) ?: return@mapNotNull null
+            AddressSearchResult(
+                displayAddress = formatted,
+                latitude = address.latitude,
+                longitude = address.longitude,
+            )
+        }
     }
 
     internal fun formatAddress(address: Address): String? {
@@ -92,6 +125,40 @@ class ReverseGeocoder internal constructor(
                         geocoder.getFromLocation(lat, lng, 1)?.firstOrNull()
                     } catch (_: Exception) {
                         null
+                    }
+                }
+            }
+        }
+
+        private suspend fun platformSearch(
+            context: Context,
+            query: String,
+            maxResults: Int,
+        ): List<Address> {
+            val geocoder = Geocoder(context, Locale.getDefault())
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                suspendCancellableCoroutine { cont ->
+                    geocoder.getFromLocationName(
+                        query,
+                        maxResults,
+                        object : Geocoder.GeocodeListener {
+                            override fun onGeocode(addresses: MutableList<Address>) {
+                                if (cont.isActive) cont.resume(addresses.toList())
+                            }
+
+                            override fun onError(errorMessage: String?) {
+                                if (cont.isActive) cont.resume(emptyList())
+                            }
+                        },
+                    )
+                }
+            } else {
+                withContext(Dispatchers.IO) {
+                    try {
+                        @Suppress("DEPRECATION")
+                        geocoder.getFromLocationName(query, maxResults).orEmpty()
+                    } catch (_: Exception) {
+                        emptyList()
                     }
                 }
             }

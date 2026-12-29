@@ -1,5 +1,6 @@
 package dev.carloslira.cheguei.ui.editor
 
+import dev.carloslira.cheguei.data.geo.AddressSearchResult
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import kotlin.math.roundToInt
 
@@ -7,6 +8,10 @@ data class AlarmEditorUiState(
     val alarmId: Long? = null,
     val label: String = "",
     val address: String = "",
+    val searchQuery: String = "",
+    val isSearchingAddress: Boolean = false,
+    val searchResults: List<AddressSearchResult> = emptyList(),
+    val searchError: Boolean = false,
     val latitude: Double = DEFAULT_LATITUDE,
     val longitude: Double = DEFAULT_LONGITUDE,
     val radiusMeters: Int = DEFAULT_RADIUS_METERS,
