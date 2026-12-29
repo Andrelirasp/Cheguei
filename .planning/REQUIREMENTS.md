@@ -49,20 +49,20 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REL-01 | Pending | Pending |
-| REL-02 | Pending | Pending |
-| AUDIO-01 | Pending | Pending |
-| AUDIO-02 | Pending | Pending |
-| AUDIO-03 | Pending | Pending |
-| SCHED-01 | Pending | Pending |
-| SCHED-02 | Pending | Pending |
-| UPD-01 | Pending | Pending |
-| UPD-02 | Pending | Pending |
+| REL-01 | Phase 5 | Pending |
+| REL-02 | Phase 5 | Pending |
+| AUDIO-01 | Phase 6 | Pending |
+| AUDIO-02 | Phase 6 | Pending |
+| AUDIO-03 | Phase 6 | Pending |
+| SCHED-01 | Phase 7 | Pending |
+| SCHED-02 | Phase 7 | Pending |
+| UPD-01 | Phase 8 | Pending |
+| UPD-02 | Phase 8 | Pending |
 
 **Coverage:**
 - v1.1 requirements: 9 total
-- Mapped to phases: 0
-- Unmapped: 9
+- Mapped to phases: 9
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-29*

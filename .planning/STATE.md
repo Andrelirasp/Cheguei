@@ -2,10 +2,10 @@
 gsd_state_version: "1.0"
 milestone: v1.1
 status: planning
-last_updated: "2026-12-29T20:31:35.506Z"
+last_updated: "2026-12-29T20:39:00Z"
 last_activity: 2026-12-29
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,20 +20,21 @@ milestone_name: Fone, Auto-Update & Agenda
 See: .planning/PROJECT.md (updated 2026-12-29)
 
 **Core value:** Absolute reliability on arrival without battery drain or false triggers — wake the user on time, even on locked screens and in silent/DND mode.
-**Current focus:** Planning next milestone
+**Current focus:** Phase 5: Release Signing & Publish Foundation
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 5 of 8 (Release Signing & Publish Foundation)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-29 — Milestone v1.1 started
+Status: Ready to plan
+Last activity: 2026-12-29 — Milestone v1.1 roadmap created (Phases 5–8)
 
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 15
+- Total plans completed: 15 (v1.0)
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -41,30 +42,9 @@ Last activity: 2026-12-29 — Milestone v1.1 started
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01 | 5 | - | - |
-| 02 | 3 | - | - |
-| 3 | 3 | - | - |
-| 4 | 3 | - | - |
-| 04.1 | 1 | - | - |
-
-**Recent Trend:**
-- Last 5 plans: -
-- Trend: -
+| 01–04.1 (v1.0) | 15 | - | - |
 
 *Updated after each plan completion*
-**Per-Plan Metrics:**
-
-| Plan | Duration | Tasks | Files |
-|------|----------|-------|-------|
-| Phase 01 P01-01 | 2 min | 2 tasks | 14 files |
-| Phase 01 P01-02 | 3 min | 2 tasks | 7 files |
-| Phase 01 P01-03 | 1 min | 2 tasks | 9 files |
-| Phase 01 P01-04 | 2min | 2 tasks | 7 files |
-| Phase 01 P01-05 | 2min | 3 tasks | 6 files |
-| Phase 02 P02-01 | 1 min | 2 tasks | 5 files |
-| Phase 02 P02-02 | 1min | 2 tasks | 4 files |
-| Phase 02 P02-03 | 3 min | 3 tasks | 4 files |
-| Phase 04.1 P01 | 1m 37s | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -76,36 +56,17 @@ Recent decisions affecting current work:
 - [Init]: Single `:app` module with Hilt 2.61, Room 2.8.5, DataStore 1.3.0, AGP 9.1.1 + built-in Kotlin 2.2.10 + KSP 2.3.16
 - [Init]: MapLibre 13.7.1 + OpenFreeMap Dark style + 64-vertex GeoJSON spherical polygon (never `CircleLayer`)
 - [Init]: `FusedLocationProviderClient` inside `ForegroundService` (`foregroundServiceType="location"`) + `StateFlow` (`MonitorStateHolder`), never `GeofencingClient` or `LocalBroadcastManager`
-- [Phase 01]: D-01: Base package and applicationId set to dev.carloslira.cheguei
-- [Phase 01]: D-02: SDK floor set to minSdk 26, compileSdk 36, targetSdk 36 with Java 17
-- [Phase 01]: D-05: Fixed night-friendly Material 3 Dark Mode palette (#0B0F14 background, #5EC2E6 primary, dynamicColor = false)
-- [Phase 01]: Aligned AndroidX versions in libs.versions.toml (composeBom 2026.03.01, coreKtx 1.18.0, activityCompose 1.12.4, lifecycle 2.10.0, hiltCompose 1.3.0) to compileSdk 36
-- [Phase 01]: AlarmDao.observeAllAlarms() uses deterministic tie-breaker (is_enabled DESC, created_at DESC, id DESC) and exported Room schema 1.json is tracked
-- [Phase 01]: Enforced label (<= 60 chars, non-blank) and address (<= 200 chars) sanitization inside AlarmRepositoryImpl.upsert before Room persistence
-- [Phase 01]: HomeViewModel derives fallback ActiveMonitorBanner from enabled Room alarms when MonitorStateHolder is Idle prior to Phase 3
-- [Phase 02]: Mapped D-03 non-uniform slider steps (50m up to 1000m, 100m above 1000m) via discrete step indices 0..56
-- [Phase 02]: Exposed internal constructor on ReverseGeocoder for deterministic JVM testing of isPresent, exceptions, and 4s timeout
-- [Phase 02]: Gated LocationManager last-known location lookup behind ACCESS_FINE_LOCATION checkSelfPermission + SecurityException catch, defaulting to São Paulo (-23.5505, -46.6333) without prompting permission (D-01)
-- [Phase 02]: Rendered the center pin dot with CircleLayer on pin-source while keeping the alarm radius strictly on GeoJsonSource + FillLayer/LineLayer
-- [Phase 02]: Animated MapLibre camera only when (latitude, longitude) changes so radius slider drags stay smooth
-- [Phase 04.1]: Applied @param:ApplicationContext on MonitoringNotificationHelper without altering PendingIntent flags or notification channel behavior.
+- [v1.1]: Zero new Gradle dependencies; `AUDIO-01`, `SCHED-01`, `UPD-01`, and `REL-01` use Android SDK APIs, existing AndroidX libraries, and `gh` CLI
+- [v1.1]: Single non-destructive Room `MIGRATION_1_2` in Phase 6 covers both `headphoneOnly` (`AUDIO-01`) and schedule columns (`SCHED-01`)
 
 ### Pending Todos
 
-None.
-
-### Quick Tasks Completed
-
-| # | Description | Date | Commit | Directory |
-|---|-------------|------|--------|-----------|
+None yet.
 
 ### Blockers/Concerns
 
-None yet.
-
-### Roadmap Evolution
-
-- Phase 04.1 inserted after Phase 4: Address tech debt: audit & nyquist (URGENT)
+- Validate `USAGE_ALARM` + `MediaPlayer.setPreferredDevice(headphone)` speaker suppression on physical device during Phase 6 (`AUDIO-02`)
+- Decide exact vs. inexact `AlarmManager` policy (`setExactAndAllowWhileIdle` + `canScheduleExactAlarms()` guard) during Phase 7 planning (`SCHED-02`)
 
 ## Deferred Items
 
@@ -115,10 +76,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-29T20:23:24.333Z
-Stopped at: Phase 04.1 complete — all phases complete
+Last session: 2026-12-29T20:39:00Z
+Stopped at: Milestone v1.1 roadmap created (Phases 5–8)
 Resume file: None
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Plan Phase 5 with `/gsd-plan-phase 5`
