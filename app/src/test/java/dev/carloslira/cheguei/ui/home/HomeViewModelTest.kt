@@ -171,6 +171,9 @@ class HomeViewModelTest {
             viewModel.onEditAlarmClick(99L)
             assertEquals(EditorTarget.Edit(99L), awaitItem().editorTarget)
 
+            viewModel.onDismissEditor()
+            assertNull(awaitItem().editorTarget)
+
             cancelAndIgnoreRemainingEvents()
         }
     }

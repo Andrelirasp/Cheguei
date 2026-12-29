@@ -1,0 +1,289 @@
+package dev.carloslira.cheguei.ui.editor
+
+import dev.carloslira.cheguei.data.geo.ReverseGeocoder
+import dev.carloslira.cheguei.data.local.PreferencesDataStore
+import dev.carloslira.cheguei.data.repository.AlarmRepository
+import dev.carloslira.cheguei.domain.model.LocationAlarm
+import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.ui.home.EditorTarget
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AlarmEditorViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+    private lateinit var alarmRepository: AlarmRepository
+    private lateinit var preferencesDataStore: PreferencesDataStore
+    private lateinit var reverseGeocoder: ReverseGeocoder
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        alarmRepository = mockk(relaxed = true)
+        preferencesDataStore = mockk(relaxed = true)
+        reverseGeocoder = mockk(relaxed = true)
+
+        every { preferencesDataStore.defaultRadiusMeters } returns flowOf(500)
+        every { preferencesDataStore.gradualVolumeDefault } returns flowOf(true)
+        every { preferencesDataStore.vibrationDefault } returns flowOf(true)
+        coEvery { reverseGeocoder.reverseGeocode(any(), any()) } returns "Av. Paulista, 1000"
+        coEvery { alarmRepository.upsert(any()) } returns 1L
+        coEvery { alarmRepository.deleteById(any()) } returns Unit
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun createViewModel(
+        hasPermission: Boolean = false,
+        lastKnownLocation: Pair<Double, Double>? = null,
+    ): AlarmEditorViewModel {
+        return AlarmEditorViewModel(
+            alarmRepository = alarmRepository,
+            preferencesDataStore = preferencesDataStore,
+            reverseGeocoder = reverseGeocoder,
+            hasLocationPermissionProvider = { hasPermission },
+            lastKnownLocationProvider = { lastKnownLocation },
+        )
+    }
+
+    @Test
+    fun `openFor Create loads DataStore defaults and falls back to Sao Paulo when location is unavailable`() = runTest {
+        every { preferencesDataStore.defaultRadiusMeters } returns flowOf(500)
+        every { preferencesDataStore.gradualVolumeDefault } returns flowOf(false)
+        every { preferencesDataStore.vibrationDefault } returns flowOf(true)
+
+        val viewModel = createViewModel(hasPermission = false, lastKnownLocation = null)
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.alarmId)
+        assertEquals(500, state.radiusMeters)
+        assertFalse(state.gradualVolume)
+        assertTrue(state.vibrationEnabled)
+        assertEquals(AlarmEditorUiState.DEFAULT_LATITUDE, state.latitude, 0.0001)
+        assertEquals(AlarmEditorUiState.DEFAULT_LONGITUDE, state.longitude, 0.0001)
+        assertFalse(state.hasLocationPermission)
+        assertEquals("Av. Paulista, 1000", state.address)
+    }
+
+    @Test
+    fun `openFor Create uses lastKnownLocation when permission is granted`() = runTest {
+        val viewModel = createViewModel(
+            hasPermission = true,
+            lastKnownLocation = -22.9068 to -43.1729,
+        )
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(-22.9068, state.latitude, 0.0001)
+        assertEquals(-43.1729, state.longitude, 0.0001)
+        assertTrue(state.hasLocationPermission)
+        coVerify(exactly = 1) { reverseGeocoder.reverseGeocode(-22.9068, -43.1729) }
+    }
+
+    @Test
+    fun `openFor Edit loads existing LocationAlarm and populates all fields`() = runTest {
+        val existing = LocationAlarm(
+            id = 7L,
+            label = "Trabalho",
+            address = "Rua Vergueiro, 3185",
+            latitude = -23.5890,
+            longitude = -46.6345,
+            radiusMeters = 800,
+            triggerMode = TriggerMode.EXIT,
+            isEnabled = false,
+            gradualVolume = false,
+            vibrationEnabled = true,
+            createdAt = 123456L,
+        )
+        coEvery { alarmRepository.getById(7L) } returns existing
+
+        val viewModel = createViewModel(hasPermission = true)
+        viewModel.openFor(EditorTarget.Edit(7L))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(7L, state.alarmId)
+        assertEquals("Trabalho", state.label)
+        assertEquals("Rua Vergueiro, 3185", state.address)
+        assertEquals(-23.5890, state.latitude, 0.0001)
+        assertEquals(-46.6345, state.longitude, 0.0001)
+        assertEquals(800, state.radiusMeters)
+        assertEquals(TriggerMode.EXIT, state.triggerMode)
+        assertFalse(state.isEnabled)
+        assertFalse(state.gradualVolume)
+        assertTrue(state.vibrationEnabled)
+        assertEquals(123456L, state.createdAt)
+        coVerify(exactly = 0) { reverseGeocoder.reverseGeocode(any(), any()) }
+    }
+
+    @Test
+    fun `onCoordinateSelected updates coordinates and clears address when ReverseGeocoder returns null`() = runTest {
+        coEvery { reverseGeocoder.reverseGeocode(-23.5505, -46.6333) } returns "Praça da Sé"
+        coEvery { reverseGeocoder.reverseGeocode(-23.5614, -46.6559) } returns null
+
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+        assertEquals("Praça da Sé", viewModel.uiState.value.address)
+
+        viewModel.onCoordinateSelected(-23.5614, -46.6559)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(-23.5614, state.latitude, 0.0001)
+        assertEquals(-46.6559, state.longitude, 0.0001)
+        assertEquals("", state.address)
+        assertFalse(state.isGeocoding)
+    }
+
+    @Test
+    fun `onCoordinateSelected cancels stale in-flight geocode job on rapid taps`() = runTest {
+        val firstLookup = CompletableDeferred<String?>()
+        coEvery { reverseGeocoder.reverseGeocode(-23.5000, -46.6000) } coAnswers { firstLookup.await() }
+        coEvery { reverseGeocoder.reverseGeocode(-23.5100, -46.6100) } returns "Segunda Rua"
+
+        val viewModel = createViewModel()
+        viewModel.onCoordinateSelected(-23.5000, -46.6000)
+        viewModel.onCoordinateSelected(-23.5100, -46.6100)
+        advanceUntilIdle()
+
+        assertEquals("Segunda Rua", viewModel.uiState.value.address)
+        assertEquals(-23.5100, viewModel.uiState.value.latitude, 0.0001)
+        assertTrue(firstLookup.isActive)
+    }
+
+    @Test
+    fun `onRadiusStepChanged maps stepped slider indices to 50m up to 1000m and 100m above 1000m`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.onRadiusStepChanged(0f)
+        assertEquals(200, viewModel.uiState.value.radiusMeters)
+
+        viewModel.onRadiusStepChanged(6f)
+        assertEquals(500, viewModel.uiState.value.radiusMeters)
+
+        viewModel.onRadiusStepChanged(16f)
+        assertEquals(1000, viewModel.uiState.value.radiusMeters)
+
+        viewModel.onRadiusStepChanged(17f)
+        assertEquals(1100, viewModel.uiState.value.radiusMeters)
+
+        viewModel.onRadiusStepChanged(56f)
+        assertEquals(5000, viewModel.uiState.value.radiusMeters)
+    }
+
+    @Test
+    fun `onSaveClick rejects blank nickname with labelError and clears error on edit`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.onLabelChanged("   ")
+
+        var savedCalled = false
+        viewModel.onSaveClick { savedCalled = true }
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.labelError)
+        assertFalse(savedCalled)
+        coVerify(exactly = 0) { alarmRepository.upsert(any()) }
+
+        viewModel.onLabelChanged("Casa")
+        assertFalse(viewModel.uiState.value.labelError)
+    }
+
+    @Test
+    fun `onSaveClick trims fields, sets isEnabled true on create, and prevents duplicate concurrent saves`() = runTest {
+        val upsertGate = CompletableDeferred<Long>()
+        coEvery { alarmRepository.upsert(any()) } coAnswers { upsertGate.await() }
+
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        viewModel.onLabelChanged("  Casa  ")
+        viewModel.onTriggerModeChanged(TriggerMode.EXIT)
+        viewModel.onGradualVolumeChanged(false)
+        viewModel.onVibrationChanged(false)
+
+        var savedCount = 0
+        viewModel.onSaveClick { savedCount++ }
+        viewModel.onSaveClick { savedCount++ }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            alarmRepository.upsert(
+                match {
+                    it.id == 0L &&
+                        it.label == "Casa" &&
+                        it.address == "Av. Paulista, 1000" &&
+                        it.isEnabled &&
+                        it.triggerMode == TriggerMode.EXIT &&
+                        !it.gradualVolume &&
+                        !it.vibrationEnabled
+                },
+            )
+        }
+        assertEquals(0, savedCount)
+
+        upsertGate.complete(10L)
+        advanceUntilIdle()
+
+        assertEquals(1, savedCount)
+        assertFalse(viewModel.uiState.value.isSaving)
+    }
+
+    @Test
+    fun `onDeleteRequest shows confirmation and onDeleteConfirm deletes alarm via repository`() = runTest {
+        val existing = LocationAlarm(
+            id = 12L,
+            label = "Academia",
+            address = "Rua A",
+            latitude = -23.55,
+            longitude = -46.63,
+            radiusMeters = 300,
+        )
+        coEvery { alarmRepository.getById(12L) } returns existing
+
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Edit(12L))
+        advanceUntilIdle()
+
+        viewModel.onDeleteRequest()
+        assertTrue(viewModel.uiState.value.showDeleteConfirmation)
+
+        viewModel.onDeleteDismiss()
+        assertFalse(viewModel.uiState.value.showDeleteConfirmation)
+
+        viewModel.onDeleteRequest()
+        var deletedCalled = false
+        viewModel.onDeleteConfirm { deletedCalled = true }
+        advanceUntilIdle()
+
+        assertTrue(deletedCalled)
+        assertFalse(viewModel.uiState.value.showDeleteConfirmation)
+        coVerify(exactly = 1) { alarmRepository.deleteById(12L) }
+    }
+}
