@@ -281,6 +281,7 @@ class LocationMonitorService : Service() {
             alarmAudioController.start(
                 gradualVolume = firstTriggered.gradualVolume,
                 vibrationEnabled = firstTriggered.vibrationEnabled,
+                headphoneOnly = firstTriggered.headphoneOnly,
             )
             monitorStateHolder.update(
                 MonitorState.Triggered(
