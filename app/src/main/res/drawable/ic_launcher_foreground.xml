@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer arrival ripple arcs (left & right) -->
+    <path
+        android:pathData="M31.5,35.5 A26,26 0 0,0 31.5,64.5"
+        android:strokeWidth="2.2"
+        android:strokeColor="#5EC2E6"
+        android:strokeAlpha="0.32"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M76.5,35.5 A26,26 0 0,1 76.5,64.5"
+        android:strokeWidth="2.2"
+        android:strokeColor="#5EC2E6"
+        android:strokeAlpha="0.32"
+        android:strokeLineCap="round" />
+
+    <!-- Inner arrival ripple arcs (left & right) -->
+    <path
+        android:pathData="M35.5,39.5 A20,20 0 0,0 35.5,60.5"
+        android:strokeWidth="2.4"
+        android:strokeColor="#5EC2E6"
+        android:strokeAlpha="0.62"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M72.5,39.5 A20,20 0 0,1 72.5,60.5"
+        android:strokeWidth="2.4"
+        android:strokeColor="#5EC2E6"
+        android:strokeAlpha="0.62"
+        android:strokeLineCap="round" />
+
+    <!-- Map pin top loop -->
+    <path
+        android:pathData="M51.5,30.5 A2.5,2.5 0 1,1 56.5,30.5"
+        android:strokeWidth="2.4"
+        android:strokeColor="#5EC2E6"
+        android:strokeLineCap="round" />
+
+    <!-- Map pin body (cradling the bell) -->
+    <path
+        android:pathData="M54,32 C43.5,32 35,40.5 35,51 C35,63.5 54,78.5 54,78.5 C54,78.5 73,63.5 73,51 C73,40.5 64.5,32 54,32 Z"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="32"
+                android:endX="54"
+                android:endY="78.5"
+                android:startColor="#17384A"
+                android:endColor="#0E202C" />
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="38"
+                android:startY="32"
+                android:endX="70"
+                android:endY="76"
+                android:startColor="#7AD4F2"
+                android:endColor="#2D8CC4" />
+        </aapt:attr>
+    </path>
+
+    <!-- Alarm bell silhouette inside the pin -->
+    <path
+        android:pathData="M54,39.5 C48.8,39.5 45,43.5 45,48.8 L45,53.2 L42.8,56.2 C42.4,56.8 42.8,57.5 43.5,57.5 L64.5,57.5 C65.2,57.5 65.6,56.8 65.2,56.2 L63,53.2 L63,48.8 C63,43.5 59.2,39.5 54,39.5 Z"
+        android:fillColor="#E6EDF3" />
+
+    <!-- Bell clapper in DiscreetAmber (#E5A93C) -->
+    <path
+        android:pathData="M50.5,58.8 A3.5,3.5 0 0,0 57.5,58.8 Z"
+        android:fillColor="#E5A93C" />
+</vector>
