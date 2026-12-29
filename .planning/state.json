@@ -1,38 +1,12 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.0",
-  "phases": [
-    {
-      "number": "1",
-      "name": "Foundation, Persistence & Reactive Home",
-      "status": "complete"
-    },
-    {
-      "number": "2",
-      "name": "Modal Map Editor & Geo Math",
-      "status": "complete"
-    },
-    {
-      "number": "3",
-      "name": "Adaptive Background Location Engine",
-      "status": "complete"
-    },
-    {
-      "number": "4",
-      "name": "Lock-Screen Trigger, Audio & Debug Simulator",
-      "status": "complete"
-    },
-    {
-      "number": "4.1",
-      "name": "Address tech debt: audit & nyquist",
-      "status": "complete"
-    }
-  ],
+  "milestone": "v1.1",
+  "phases": [],
   "next": {
-    "command": "/gsd-new-milestone",
-    "label": "Start a new milestone",
-    "reason": "All phases complete — start a new milestone"
+    "command": "/gsd-discuss-phase",
+    "label": "Discuss the first phase",
+    "reason": "Project initialized — plan your first phase"
   },
-  "updated_at": "2026-12-29T20:27:06.296Z"
+  "updated_at": "2026-12-29T20:31:35.516Z"
 }

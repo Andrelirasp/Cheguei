@@ -8,6 +8,16 @@
 
 **Absolute reliability on arrival without battery drain or false triggers:** When a user activates an alarm and closes their eyes, the app must reliably monitor their location in the background and wake them on time—even on locked screens and in silent/DND mode.
 
+## Current Milestone: v1.1 Fone, Auto-Update & Agenda
+
+**Goal:** Tornar o Cheguei mais prático no uso diário com áudio exclusivo para fones, agendamentos recorrentes por dia/horário, atualização in-app via GitHub Releases e fluxo de release local assinada.
+
+**Target features:**
+- **`AUDIO-01`:** Roteamento exclusivo para fones (Bluetooth/cabeado) com fallback automático para alto-falante se desconectar.
+- **`SCHED-01`:** Agendamento recorrente por dias da semana e janela de horário para armar/desarmar alarmes automaticamente.
+- **`UPD-01`:** Checagem e instalação de atualização in-app via GitHub Releases (`releases/latest`, limite 1x/24h no `DataStore` + botão manual, SHA-256, `FileProvider`, `REQUEST_INSTALL_PACKAGES`).
+- **`REL-01`:** Build release assinada com keystore fixo fora do Git e script local de publicação (`gh release create` + `checksum.txt`).
+
 ## Requirements
 
 ### Validated
@@ -20,9 +30,10 @@
 
 ### Active
 
-- [ ] **AUDIO-01:** Headphone-only audio routing mode with automatic speaker fallback if Bluetooth/wired headphones disconnect.
-- [ ] **SCHED-01:** Recurring weekday/time schedules to auto-arm commute alarms.
-- [ ] **LOC-V2-01:** Tunnel/subway dead-reckoning using last known speed and heading.
+- [ ] **AUDIO-01:** Headphone-only audio routing mode (Bluetooth/wired) with automatic speaker fallback if headphones disconnect.
+- [ ] **SCHED-01:** Recurring weekday/time-window schedules to auto-arm and disarm commute alarms.
+- [ ] **UPD-01:** Lightweight in-app auto-update via public GitHub Releases API (`releases/latest`), max 1x/24h DataStore throttle + manual check button, download progress to `cacheDir`, SHA-256 checksum validation, Android 8+ `canRequestPackageInstalls()` flow, and `FileProvider` install (`REQUEST_INSTALL_PACKAGES`).
+- [ ] **REL-01:** Fixed-keystore release signing configuration (`.jks` outside Git) and local publish script (`./gradlew assembleRelease` + `sha256sum` + `gh release create`).
 
 ### Out of Scope
 
@@ -31,6 +42,7 @@
 - **`ACCESS_BACKGROUND_LOCATION` permission in MVP** — Unnecessary when monitoring starts explicitly in foreground via `ForegroundService` (`foregroundServiceType="location"`).
 - **Recurring weekday/time schedules & headphone-only routing** — Deferred to v2/post-MVP to keep v1 focused on core reliability.
 - **Raw GPS metrics on Home (e.g. `±4 m` corner badges) or duplicate controls** — Deliberately removed to reduce technical noise and cognitive friction.
+- **Dead-reckoning (`LOC-V2-01`) in v1.1** — Deferred to v2.0; inertial sensor drift calibration and field testing would delay v1.1 without proportional value.
 
 ## Context
 
@@ -86,4 +98,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-29 after v1.0 milestone*
+*Last updated: 2026-12-29 for milestone v1.1*
