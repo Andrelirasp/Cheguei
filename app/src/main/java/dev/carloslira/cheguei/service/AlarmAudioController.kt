@@ -5,7 +5,9 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.Ringtone
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
@@ -114,47 +116,116 @@ class AlarmAudioController internal constructor(
         private val audioManager: AudioManager? =
             context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         private var mediaPlayer: MediaPlayer? = null
+        private var ringtone: Ringtone? = null
         private var focusRequest: AudioFocusRequest? = null
 
         override fun start(initialVolume: Float): Boolean {
-            return try {
-                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                    ?: return false
-
-                val attributes = AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-
-                val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                    .setAudioAttributes(attributes)
-                    .build()
-                focusRequest = request
-                audioManager?.requestAudioFocus(request)
-
-                val player = MediaPlayer().apply {
-                    setAudioAttributes(attributes)
-                    setDataSource(context, uri)
-                    isLooping = true
-                    prepare()
-                    setVolume(initialVolume, initialVolume)
-                    start()
-                }
-                mediaPlayer = player
-                true
-            } catch (_: Exception) {
-                stopAndRelease()
-                false
+            val candidateUris = resolveCandidateUris()
+            if (candidateUris.isEmpty()) {
+                return false
             }
+
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(attributes)
+                .build()
+            focusRequest = request
+            audioManager?.requestAudioFocus(request)
+
+            if (startWithMediaPlayer(candidateUris, attributes, initialVolume)) {
+                return true
+            }
+            if (startWithRingtone(candidateUris, attributes, initialVolume)) {
+                return true
+            }
+
+            stopAndRelease()
+            return false
+        }
+
+        private fun resolveCandidateUris(): List<Uri> {
+            val types = intArrayOf(
+                RingtoneManager.TYPE_ALARM,
+                RingtoneManager.TYPE_RINGTONE,
+                RingtoneManager.TYPE_NOTIFICATION,
+            )
+            val uris = LinkedHashSet<Uri>()
+            for (type in types) {
+                runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, type) }
+                    .getOrNull()
+                    ?.let { uris.add(it) }
+                runCatching { RingtoneManager.getDefaultUri(type) }
+                    .getOrNull()
+                    ?.let { uris.add(it) }
+            }
+            return uris.toList()
+        }
+
+        private fun startWithMediaPlayer(
+            uris: List<Uri>,
+            attributes: AudioAttributes,
+            initialVolume: Float,
+        ): Boolean {
+            for (uri in uris) {
+                var candidate: MediaPlayer? = null
+                try {
+                    candidate = MediaPlayer().apply {
+                        setAudioAttributes(attributes)
+                        setDataSource(context, uri)
+                        isLooping = true
+                        prepare()
+                        setVolume(initialVolume, initialVolume)
+                        start()
+                    }
+                    mediaPlayer = candidate
+                    return true
+                } catch (_: Exception) {
+                    runCatching { candidate?.reset() }
+                    runCatching { candidate?.release() }
+                }
+            }
+            return false
+        }
+
+        private fun startWithRingtone(
+            uris: List<Uri>,
+            attributes: AudioAttributes,
+            initialVolume: Float,
+        ): Boolean {
+            for (uri in uris) {
+                try {
+                    val candidate = RingtoneManager.getRingtone(context, uri) ?: continue
+                    candidate.audioAttributes = attributes
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        candidate.isLooping = true
+                        candidate.volume = initialVolume
+                    }
+                    candidate.play()
+                    ringtone = candidate
+                    return true
+                } catch (_: Exception) {
+                    // Try next candidate URI
+                }
+            }
+            return false
         }
 
         override fun setVolume(volume: Float) {
             try {
-                mediaPlayer?.setVolume(volume, volume)
+                val player = mediaPlayer
+                if (player != null) {
+                    player.setVolume(volume, volume)
+                    return
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    ringtone?.volume = volume
+                }
             } catch (_: Exception) {
-                // Ignore transient OEM/emulator MediaPlayer state errors during fade-in
+                // Ignore transient OEM/emulator player state errors during fade-in
             }
         }
 
@@ -171,6 +242,14 @@ class AlarmAudioController internal constructor(
                 // Ignore release errors on torn-down players
             } finally {
                 mediaPlayer = null
+            }
+
+            try {
+                ringtone?.stop()
+            } catch (_: Exception) {
+                // Ignore ringtone stop errors
+            } finally {
+                ringtone = null
             }
 
             try {

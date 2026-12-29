@@ -8,7 +8,12 @@ import dev.carloslira.cheguei.domain.geo.GeoUtils
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import dev.carloslira.cheguei.service.LocationMonitorService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 data class SimulatedStep(
     val label: String,
@@ -23,6 +28,10 @@ object MockRouteSimulator {
 
     private const val DEFAULT_ACCURACY_METERS = 12f
     private const val STEP_DELAY_MS = 1_200L
+    private val simulatorScope: CoroutineScope by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    }
+    private var activeSimulationJob: Job? = null
 
     fun buildSteppedApproach(alarm: LocationAlarm): List<SimulatedStep> {
         val accuracy = DEFAULT_ACCURACY_METERS.coerceAtMost((alarm.radiusMeters / 2f).coerceAtLeast(1f))
@@ -122,17 +131,40 @@ object MockRouteSimulator {
         ContextCompat.startForegroundService(context, intent)
     }
 
+    fun startSteppedSimulation(
+        context: Context,
+        alarm: LocationAlarm,
+        onStepProgress: (String) -> Unit,
+        onFinished: () -> Unit = {},
+    ) {
+        if (!BuildConfig.DEBUG) return
+        val appContext = context.applicationContext
+        activeSimulationJob?.cancel()
+        activeSimulationJob = simulatorScope.launch {
+            try {
+                runSteppedSimulation(
+                    context = appContext,
+                    alarm = alarm,
+                    onStepProgress = onStepProgress,
+                )
+            } finally {
+                onFinished()
+            }
+        }
+    }
+
     suspend fun runSteppedSimulation(
         context: Context,
         alarm: LocationAlarm,
         onStepProgress: (String) -> Unit,
     ) {
         if (!BuildConfig.DEBUG) return
+        val appContext = context.applicationContext
         val steps = buildSteppedApproach(alarm)
         for (step in steps) {
             onStepProgress(step.label)
             injectCoordinate(
-                context = context,
+                context = appContext,
                 latitude = step.latitude,
                 longitude = step.longitude,
                 accuracyMeters = step.accuracyMeters,

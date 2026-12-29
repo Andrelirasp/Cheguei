@@ -23,9 +23,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import dev.carloslira.cheguei.BuildConfig
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.model.LocationAlarm
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -46,7 +45,6 @@ fun DebugSimulatorSheet(
     if (!BuildConfig.DEBUG) return
 
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val activeAlarms = remember(alarms) { alarms.filter { it.isEnabled } }
 
@@ -60,6 +58,7 @@ fun DebugSimulatorSheet(
     var stepProgress by remember { mutableStateOf<String?>(null) }
     var isSimulating by remember { mutableStateOf(false) }
     var coordinateError by remember { mutableStateOf(false) }
+    var manualInjectCount by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(selectedAlarm?.id) {
         if (selectedAlarm != null) {
@@ -111,19 +110,16 @@ fun DebugSimulatorSheet(
                     onClick = {
                         if (isSimulating) return@Button
                         isSimulating = true
-                        scope.launch {
-                            try {
-                                MockRouteSimulator.runSteppedSimulation(
-                                    context = context,
-                                    alarm = selectedAlarm,
-                                    onStepProgress = { progress ->
-                                        stepProgress = progress
-                                    },
-                                )
-                            } finally {
+                        MockRouteSimulator.startSteppedSimulation(
+                            context = context,
+                            alarm = selectedAlarm,
+                            onStepProgress = { progress ->
+                                stepProgress = progress
+                            },
+                            onFinished = {
                                 isSimulating = false
-                            }
-                        }
+                            },
+                        )
                     },
                     enabled = !isSimulating,
                     modifier = Modifier.fillMaxWidth(),
@@ -195,11 +191,13 @@ fun DebugSimulatorSheet(
                             return@FilledTonalButton
                         }
                         coordinateError = false
+                        val shouldReset = manualInjectCount == 0
+                        manualInjectCount += 1
                         MockRouteSimulator.injectCoordinate(
                             context = context,
                             latitude = lat,
                             longitude = lng,
-                            resetValidator = true,
+                            resetValidator = shouldReset,
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
