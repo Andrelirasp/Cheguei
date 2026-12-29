@@ -35,4 +35,14 @@
     <string name="editor_delete_cancel">Cancelar</string>
     <string name="editor_delete_confirm">Excluir</string>
     <string name="editor_center_on_user_cd">Centralizar na minha localização</string>
+    <string name="notification_channel_monitoring_name">Monitoramento de paradas</string>
+    <string name="notification_channel_monitoring_description">Exibe o progresso em tempo real enquanto um alarme de localização está ativo.</string>
+    <string name="notification_channel_arrival_name">Alertas de chegada</string>
+    <string name="notification_channel_arrival_description">Notifica quando você atinge o perímetro de um alarme ativo.</string>
+    <string name="notification_monitoring_distance">Monitorando • Faltam %1$s para %2$s</string>
+    <string name="notification_monitoring_searching">Monitorando • %1$s</string>
+    <string name="notification_monitoring_weak_signal">Sinal de GPS fraco • %1$s</string>
+    <string name="notification_action_stop">Parar monitoramento</string>
+    <string name="notification_arrival_title">Cheguei! %1$s</string>
+    <string name="notification_arrival_body">Você atingiu o perímetro definido para %1$s.</string>
 </resources>
