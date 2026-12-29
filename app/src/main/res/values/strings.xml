@@ -45,4 +45,12 @@
     <string name="notification_action_stop">Parar monitoramento</string>
     <string name="notification_arrival_title">Cheguei! %1$s</string>
     <string name="notification_arrival_body">Você atingiu o perímetro definido para %1$s.</string>
+    <string name="permission_rationale_title">Permissão necessária para despertar você</string>
+    <string name="permission_rationale_body">Para monitorar sua aproximação em segundo plano e tocar o alarme na hora certa, o Cheguei precisa acessar sua localização e enviar notificações.</string>
+    <string name="permission_rationale_continue">Continuar</string>
+    <string name="permission_rationale_dismiss">Agora não</string>
+    <string name="battery_banner_title">Mantenha o alarme confiável</string>
+    <string name="battery_banner_body">A otimização de bateria do aparelho pode pausar o monitoramento em segundo plano.</string>
+    <string name="battery_banner_configure">Configurar</string>
+    <string name="battery_banner_dismiss">Dispensar</string>
 </resources>

@@ -1,5 +1,15 @@
 package dev.carloslira.cheguei.ui.home
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddLocationAlt
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,16 +38,26 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.model.LocationAlarm
@@ -48,6 +69,33 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var pendingEnableAlarmId by remember { mutableStateOf<Long?>(null) }
+    var showPermissionRationale by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val alarmId = pendingEnableAlarmId
+        pendingEnableAlarmId = null
+        if (alarmId != null && areMonitoringPermissionsGranted(context, grants)) {
+            viewModel.onToggleAlarm(alarmId, true)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshBatteryOptimizationStatus()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -83,7 +131,15 @@ fun HomeScreen(
 
             uiState.activeBanner?.let { banner ->
                 ActiveMonitorCard(banner = banner)
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            if (uiState.showBatteryOptimizationBanner) {
+                BatteryOptimizationBanner(
+                    onConfigureClick = { openBatteryOptimizationSettings(context) },
+                    onDismissClick = viewModel::onDismissBatteryBanner,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             if (uiState.alarms.isEmpty()) {
@@ -113,7 +169,14 @@ fun HomeScreen(
                         AlarmListItem(
                             alarm = alarm,
                             onClick = { viewModel.onEditAlarmClick(alarm.id) },
-                            onToggle = { enabled -> viewModel.onToggleAlarm(alarm.id, enabled) },
+                            onToggle = { enabled ->
+                                if (!enabled || hasMonitoringPermissions(context)) {
+                                    viewModel.onToggleAlarm(alarm.id, enabled)
+                                } else {
+                                    pendingEnableAlarmId = alarm.id
+                                    showPermissionRationale = true
+                                }
+                            },
                         )
                     }
                 }
@@ -121,11 +184,140 @@ fun HomeScreen(
         }
     }
 
+    if (showPermissionRationale) {
+        MonitoringPermissionRationaleDialog(
+            onContinue = {
+                showPermissionRationale = false
+                permissionLauncher.launch(requiredMonitoringPermissions())
+            },
+            onDismiss = {
+                showPermissionRationale = false
+                pendingEnableAlarmId = null
+            },
+        )
+    }
+
     uiState.editorTarget?.let { target ->
         AlarmEditorSheet(
             target = target,
             onDismiss = viewModel::onDismissEditor,
         )
+    }
+}
+
+@Composable
+private fun BatteryOptimizationBanner(
+    onConfigureClick: () -> Unit,
+    onDismissClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.battery_banner_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.battery_banner_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismissClick) {
+                    Text(text = stringResource(R.string.battery_banner_dismiss))
+                }
+                TextButton(onClick = onConfigureClick) {
+                    Text(text = stringResource(R.string.battery_banner_configure))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MonitoringPermissionRationaleDialog(
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = stringResource(R.string.permission_rationale_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.permission_rationale_body),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.permission_rationale_dismiss))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onContinue) {
+                Text(text = stringResource(R.string.permission_rationale_continue))
+            }
+        },
+    )
+}
+
+internal fun requiredMonitoringPermissions(): Array<String> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    } else {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+
+internal fun hasMonitoringPermissions(context: Context): Boolean =
+    requiredMonitoringPermissions().all { permission ->
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+internal fun areMonitoringPermissionsGranted(
+    context: Context,
+    grants: Map<String, Boolean>,
+): Boolean = requiredMonitoringPermissions().all { permission ->
+    grants[permission] == true ||
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+}
+
+private fun openBatteryOptimizationSettings(context: Context) {
+    val batteryIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+    try {
+        context.startActivity(batteryIntent)
+    } catch (_: ActivityNotFoundException) {
+        val detailsIntent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        )
+        context.startActivity(detailsIntent)
     }
 }
 

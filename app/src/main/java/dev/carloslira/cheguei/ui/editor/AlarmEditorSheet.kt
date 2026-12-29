@@ -1,5 +1,7 @@
 package dev.carloslira.cheguei.ui.editor
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,8 +35,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -45,7 +51,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import dev.carloslira.cheguei.ui.home.EditorTarget
+import dev.carloslira.cheguei.ui.home.MonitoringPermissionRationaleDialog
+import dev.carloslira.cheguei.ui.home.areMonitoringPermissionsGranted
 import dev.carloslira.cheguei.ui.home.formatDistance
+import dev.carloslira.cheguei.ui.home.hasMonitoringPermissions
+import dev.carloslira.cheguei.ui.home.requiredMonitoringPermissions
 import dev.carloslira.cheguei.ui.theme.CalmCyanContainer
 import dev.carloslira.cheguei.ui.theme.CalmCyanOnContainer
 import dev.carloslira.cheguei.ui.theme.CalmCyanOnPrimary
@@ -64,6 +74,15 @@ fun AlarmEditorSheet(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
+    var showPermissionRationale by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val allGranted = areMonitoringPermissionsGranted(context, grants)
+        viewModel.onSaveClick(permissionsGranted = allGranted, onSaved = onDismiss)
+    }
 
     LaunchedEffect(target) {
         viewModel.openFor(target)
@@ -273,7 +292,17 @@ fun AlarmEditorSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
-                onClick = { viewModel.onSaveClick(onSaved = onDismiss) },
+                onClick = {
+                    val willBeEnabled = uiState.alarmId == null || uiState.isEnabled
+                    if (uiState.label.trim().isEmpty() || !willBeEnabled || hasMonitoringPermissions(context)) {
+                        viewModel.onSaveClick(
+                            permissionsGranted = !willBeEnabled || hasMonitoringPermissions(context),
+                            onSaved = onDismiss,
+                        )
+                    } else {
+                        showPermissionRationale = true
+                    }
+                },
                 enabled = !uiState.isSaving && !uiState.isDeleting,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -339,6 +368,19 @@ fun AlarmEditorSheet(
                 ) {
                     Text(stringResource(R.string.editor_delete_confirm))
                 }
+            },
+        )
+    }
+
+    if (showPermissionRationale) {
+        MonitoringPermissionRationaleDialog(
+            onContinue = {
+                showPermissionRationale = false
+                permissionLauncher.launch(requiredMonitoringPermissions())
+            },
+            onDismiss = {
+                showPermissionRationale = false
+                viewModel.onSaveClick(permissionsGranted = false, onSaved = onDismiss)
             },
         )
     }
