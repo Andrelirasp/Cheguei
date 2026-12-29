@@ -60,4 +60,7 @@
     <string name="trigger_slide_to_dismiss">Deslize para desligar</string>
     <string name="trigger_arrived_subtitle">Você chegou ao seu destino</string>
     <string name="trigger_exited_subtitle">Você saiu da área definida</string>
+    <string name="fsi_banner_title">Permitir alarme na tela bloqueada</string>
+    <string name="fsi_banner_body">Ative a permissão de tela cheia para abrir o alarme automaticamente mesmo com o celular bloqueado.</string>
+    <string name="fsi_banner_configure">Permitir</string>
 </resources>

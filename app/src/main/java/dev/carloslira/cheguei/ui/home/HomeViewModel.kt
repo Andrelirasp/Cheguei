@@ -1,6 +1,8 @@
 package dev.carloslira.cheguei.ui.home
 
+import android.app.NotificationManager
 import android.content.Context
+import android.os.Build
 import android.os.PowerManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +29,7 @@ class HomeViewModel internal constructor(
     private val preferencesDataStore: PreferencesDataStore,
     private val locationServiceController: LocationServiceController,
     private val isIgnoringBatteryOptimizationsProvider: () -> Boolean,
+    private val canUseFullScreenIntentProvider: () -> Boolean = { true },
 ) : ViewModel() {
 
     @Inject
@@ -44,19 +47,35 @@ class HomeViewModel internal constructor(
         isIgnoringBatteryOptimizationsProvider = {
             readIsIgnoringBatteryOptimizations(context)
         },
+        canUseFullScreenIntentProvider = {
+            readCanUseFullScreenIntent(context)
+        },
     )
 
     private val _editorTarget = MutableStateFlow<EditorTarget?>(null)
     private val _isIgnoringBatteryOptimizations =
         MutableStateFlow(isIgnoringBatteryOptimizationsProvider())
+    private val _canUseFullScreenIntent =
+        MutableStateFlow(canUseFullScreenIntentProvider())
+
+    private val bannerPermissionsFlow = combine(
+        preferencesDataStore.batteryPromptDismissed,
+        _isIgnoringBatteryOptimizations,
+        _canUseFullScreenIntent,
+    ) { batteryDismissed, isIgnoringBattery, canUseFsi ->
+        BannerPermissions(
+            batteryDismissed = batteryDismissed,
+            isIgnoringBattery = isIgnoringBattery,
+            canUseFullScreenIntent = canUseFsi,
+        )
+    }
 
     val uiState: StateFlow<HomeUiState> = combine(
         alarmRepository.observeAlarms(),
         monitorStateHolder.state,
         _editorTarget,
-        preferencesDataStore.batteryPromptDismissed,
-        _isIgnoringBatteryOptimizations,
-    ) { alarms, monitorState, editorTarget, batteryDismissed, isIgnoringBattery ->
+        bannerPermissionsFlow,
+    ) { alarms, monitorState, editorTarget, permissions ->
         val enabledAlarms = alarms.filter { it.isEnabled }
         val activeBanner = when (monitorState) {
             is MonitorState.Monitoring -> ActiveMonitorBanner(
@@ -75,12 +94,14 @@ class HomeViewModel internal constructor(
             }
         }
         val showBatteryBanner =
-            enabledAlarms.isNotEmpty() && !isIgnoringBattery && !batteryDismissed
+            enabledAlarms.isNotEmpty() && !permissions.isIgnoringBattery && !permissions.batteryDismissed
         HomeUiState(
             alarms = alarms,
             activeBanner = activeBanner,
             editorTarget = editorTarget,
             showBatteryOptimizationBanner = showBatteryBanner,
+            showFullScreenIntentBanner = !permissions.canUseFullScreenIntent,
+            triggeredAlarm = monitorState as? MonitorState.Triggered,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -88,8 +109,13 @@ class HomeViewModel internal constructor(
         initialValue = HomeUiState(),
     )
 
-    fun refreshBatteryOptimizationStatus() {
+    fun refreshPermissionAndBatteryStatus() {
         _isIgnoringBatteryOptimizations.value = isIgnoringBatteryOptimizationsProvider()
+        _canUseFullScreenIntent.value = canUseFullScreenIntentProvider()
+    }
+
+    fun refreshBatteryOptimizationStatus() {
+        refreshPermissionAndBatteryStatus()
     }
 
     fun onDismissBatteryBanner() {
@@ -124,11 +150,26 @@ class HomeViewModel internal constructor(
         onDismissEditor()
     }
 
+    private data class BannerPermissions(
+        val batteryDismissed: Boolean,
+        val isIgnoringBattery: Boolean,
+        val canUseFullScreenIntent: Boolean,
+    )
+
     companion object {
         private fun readIsIgnoringBatteryOptimizations(context: Context): Boolean {
             val powerManager =
                 context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
             return powerManager.isIgnoringBatteryOptimizations(context.packageName)
+        }
+
+        private fun readCanUseFullScreenIntent(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                return true
+            }
+            val notificationManager =
+                context.getSystemService(NotificationManager::class.java) ?: return true
+            return notificationManager.canUseFullScreenIntent()
         }
     }
 }

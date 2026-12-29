@@ -1,6 +1,7 @@
 package dev.carloslira.cheguei.ui.home
 
 import dev.carloslira.cheguei.domain.model.LocationAlarm
+import dev.carloslira.cheguei.domain.model.MonitorState
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -21,6 +22,8 @@ data class HomeUiState(
     val activeBanner: ActiveMonitorBanner? = null,
     val editorTarget: EditorTarget? = null,
     val showBatteryOptimizationBanner: Boolean = false,
+    val showFullScreenIntentBanner: Boolean = false,
+    val triggeredAlarm: MonitorState.Triggered? = null,
 )
 
 fun formatDistance(meters: Float): String {

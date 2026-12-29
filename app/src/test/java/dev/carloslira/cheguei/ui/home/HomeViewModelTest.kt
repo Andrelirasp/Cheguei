@@ -5,6 +5,7 @@ import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
+import dev.carloslira.cheguei.domain.model.TriggerMode
 import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.service.MonitorStateHolder
 import io.mockk.coEvery
@@ -58,12 +59,14 @@ class HomeViewModelTest {
 
     private fun createViewModel(
         isIgnoringBatteryOptimizations: () -> Boolean = { true },
+        canUseFullScreenIntent: () -> Boolean = { true },
     ) = HomeViewModel(
         alarmRepository = alarmRepository,
         monitorStateHolder = monitorStateHolder,
         preferencesDataStore = preferencesDataStore,
         locationServiceController = locationServiceController,
         isIgnoringBatteryOptimizationsProvider = isIgnoringBatteryOptimizations,
+        canUseFullScreenIntentProvider = canUseFullScreenIntent,
     )
 
     @After
@@ -237,6 +240,46 @@ class HomeViewModelTest {
 
             viewModel.onDismissEditor()
             assertNull(awaitItem().editorTarget)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `showFullScreenIntentBanner is true when canUseFullScreenIntent returns false and clears when true`() = runTest {
+        var canUseFsi = false
+        val viewModel = createViewModel(canUseFullScreenIntent = { canUseFsi })
+
+        viewModel.uiState.test {
+            assertEquals(HomeUiState(), awaitItem())
+            assertTrue(awaitItem().showFullScreenIntentBanner)
+
+            canUseFsi = true
+            viewModel.refreshPermissionAndBatteryStatus()
+            assertFalse(awaitItem().showFullScreenIntentBanner)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `triggeredAlarm reflects MonitorState Triggered and clears on reset`() = runTest {
+        val viewModel = createViewModel()
+        val triggered = MonitorState.Triggered(
+            alarmId = 15L,
+            label = "Estação Sé",
+            triggerMode = TriggerMode.ENTER,
+        )
+
+        viewModel.uiState.test {
+            val initial = awaitItem()
+            assertNull(initial.triggeredAlarm)
+
+            monitorStateHolder.update(triggered)
+            assertEquals(triggered, awaitItem().triggeredAlarm)
+
+            monitorStateHolder.reset()
+            assertNull(awaitItem().triggeredAlarm)
 
             cancelAndIgnoreRemainingEvents()
         }

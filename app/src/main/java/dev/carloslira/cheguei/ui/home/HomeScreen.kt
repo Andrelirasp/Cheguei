@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddLocationAlt
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
@@ -45,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,7 +67,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.model.LocationAlarm
+import dev.carloslira.cheguei.service.MonitoringNotificationHelper
 import dev.carloslira.cheguei.ui.editor.AlarmEditorSheet
+import dev.carloslira.cheguei.ui.trigger.AlarmTriggerActivity
 
 @Composable
 fun HomeScreen(
@@ -92,13 +96,24 @@ fun HomeScreen(
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshBatteryOptimizationStatus()
+                viewModel.refreshPermissionAndBatteryStatus()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
+    }
+
+    LaunchedEffect(uiState.triggeredAlarm) {
+        val triggered = uiState.triggeredAlarm ?: return@LaunchedEffect
+        val intent = Intent(context, AlarmTriggerActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MonitoringNotificationHelper.EXTRA_ALARM_ID, triggered.alarmId)
+            putExtra(MonitoringNotificationHelper.EXTRA_ALARM_LABEL, triggered.label)
+            putExtra(MonitoringNotificationHelper.EXTRA_TRIGGER_MODE, triggered.triggerMode.name)
+        }
+        context.startActivity(intent)
     }
 
     Scaffold(
@@ -135,6 +150,13 @@ fun HomeScreen(
 
             uiState.activeBanner?.let { banner ->
                 ActiveMonitorCard(banner = banner)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            if (uiState.showFullScreenIntentBanner) {
+                FullScreenIntentBanner(
+                    onConfigureClick = { openFullScreenIntentSettings(context) },
+                )
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
@@ -206,6 +228,65 @@ fun HomeScreen(
             target = target,
             onDismiss = viewModel::onDismissEditor,
         )
+    }
+}
+
+@Composable
+private fun FullScreenIntentBanner(
+    onConfigureClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.NotificationsActive,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.fsi_banner_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = stringResource(R.string.fsi_banner_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            FilledTonalButton(
+                onClick = onConfigureClick,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(text = stringResource(R.string.fsi_banner_configure))
+            }
+        }
     }
 }
 
@@ -342,12 +423,30 @@ private fun openBatteryOptimizationSettings(context: Context) {
     try {
         context.startActivity(batteryIntent)
     } catch (_: ActivityNotFoundException) {
-        val detailsIntent = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", context.packageName, null),
-        )
-        context.startActivity(detailsIntent)
+        openAppDetailsSettings(context)
     }
+}
+
+private fun openFullScreenIntentSettings(context: Context) {
+    val packageUri = Uri.fromParts("package", context.packageName, null)
+    val fsiIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+    }
+    try {
+        context.startActivity(fsiIntent)
+    } catch (_: ActivityNotFoundException) {
+        openAppDetailsSettings(context)
+    }
+}
+
+private fun openAppDetailsSettings(context: Context) {
+    val detailsIntent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    )
+    context.startActivity(detailsIntent)
 }
 
 @Composable
