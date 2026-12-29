@@ -91,7 +91,17 @@ Plans:
   2. Trigger screen displays an animated pulse, large destination nickname, and a `SlideToDismiss` gesture while `AlarmAudioController` plays `USAGE_ALARM` audio (5–8s gradual fade-in) and rhythmic vibration, bypassing Silent/DND mode.
   3. Completing `SlideToDismiss` immediately stops audio and vibration, disables the triggered alarm in Room, and stops `LocationMonitorService` when no other alarms remain active.
   4. In `BuildConfig.DEBUG` builds, `MockRouteSimulator` lets the developer inject simulated route coordinates to verify the complete tracking-to-lock-screen-trigger flow without riding transit.
-**Plans:** TBD
+**Plans:** 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 04-01-PLAN.md — `AlarmAudioController` (`USAGE_ALARM` 6s fade-in + `VibratorManager`), silent `arrival_alarm_channel` + `setFullScreenIntent`, and `LocationMonitorService` trigger bridge
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 04-02-PLAN.md — `AlarmTriggerActivity` lock-screen UI, `SlideToDismiss` (`>= 85%`) + `BackHandler`, `AlarmTriggerViewModel` cleanup, and Android 14+ `canUseFullScreenIntent()` Home banner
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 04-03-PLAN.md — `BuildConfig.DEBUG` `MockRouteSimulator`, `ACTION_INJECT_MOCK_LOCATION` in `LocationMonitorService`, and `DebugSimulatorSheet`
 **UI hint**: yes
 
 ## Progress
