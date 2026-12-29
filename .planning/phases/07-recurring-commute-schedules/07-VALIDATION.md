@@ -1,9 +1,9 @@
 ---
 phase: "7"
 slug: "recurring-commute-schedules"
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-12-29"
 ---
 
@@ -20,8 +20,8 @@ created: "2026-12-29"
 | **Framework** | JUnit `4.13.2` + MockK `1.14.13` + `kotlinx-coroutines-test` `1.11.0` + Turbine `1.2.1` |
 | **Config file** | `app/build.gradle.kts` (`unitTests.isIncludeAndroidResources = false`) |
 | **Quick run command** | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.domain.schedule.*"` |
-| **Full suite command** | `./gradlew compileDebugKotlin testDebugUnitTest` |
-| **Estimated runtime** | ~15 seconds |
+| **Full suite command** | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` |
+| **Estimated runtime** | ~13 seconds |
 
 ---
 
@@ -38,10 +38,10 @@ created: "2026-12-29"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 07-01-01 | 01 | 1 | SCHED-01 | T-07-01 | Validates `scheduleStartMinutes/EndMinutes in 0..1439`, `start != end`, `daysMask != 0` when enabled | unit | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.domain.schedule.*"` | ❌ W0 | ⬜ pending |
-| 07-01-02 | 01 | 1 | SCHED-02 | T-07-02 | `armBySchedule` / `disarmIfArmedBySchedule` atomic DAO/repo updates; manual `setEnabled` / `disableAll` clears `armedBySchedule` | unit | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.data.repository.AlarmRepositoryImplTest"` | ✅ | ⬜ pending |
-| 07-02-01 | 02 | 2 | SCHED-01 | T-07-01 | `AlarmEditorViewModel` schedule validation + immediate/deferred arming; `HomeScreen` summary | unit | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.ui.editor.AlarmEditorViewModelTest"` | ✅ | ⬜ pending |
-| 07-02-02 | 02 | 2 | SCHED-02 | T-07-03 | `ScheduleAlarmManager` exact/inexact fallback, `ScheduleReceiver` (`exported="false"`, `FLAG_IMMUTABLE`), `BOOT_COMPLETED`, Android 14+ FGS fallback notification | unit | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.service.ScheduleAlarmManagerTest"` | ❌ W0 | ⬜ pending |
+| 07-01-01 | 01 | 1 | SCHED-01 | T-07-01 | Validates `scheduleStartMinutes/EndMinutes in 0..1439`, `start != end`, `daysMask != 0` when enabled | unit | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.domain.schedule.*"` | ✅ | ✅ green |
+| 07-01-02 | 01 | 1 | SCHED-02 | T-07-02 | `armBySchedule` / `disarmIfArmedBySchedule` atomic DAO/repo updates; manual `setEnabled` / `disableAll` clears `armedBySchedule` | unit | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.data.repository.AlarmRepositoryImplTest"` | ✅ | ✅ green |
+| 07-02-01 | 02 | 2 | SCHED-01 | T-07-01 | `AlarmEditorViewModel` schedule validation + immediate/deferred arming; `HomeScreen` summary | unit | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.ui.editor.AlarmEditorViewModelTest"` | ✅ | ✅ green |
+| 07-02-02 | 02 | 2 | SCHED-02 | T-07-03 | `ScheduleAlarmManager` exact/inexact fallback, `ScheduleReceiver` (`exported="false"`, `FLAG_IMMUTABLE`), `BOOT_COMPLETED`, Android 14+ FGS fallback notification | unit | `./gradlew testDebugUnitTest --tests "dev.carloslira.cheguei.service.ScheduleAlarmManagerTest"` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -49,9 +49,9 @@ created: "2026-12-29"
 
 ## Wave 0 Requirements
 
-- [ ] `app/src/test/java/dev/carloslira/cheguei/domain/schedule/ScheduleWindowCalculatorTest.kt` — covers `SCHED-01`, `SCHED-02` overnight & DST window math
-- [ ] `app/src/test/java/dev/carloslira/cheguei/domain/schedule/ScheduleSummaryFormatterTest.kt` — covers `SCHED-01` `HomeScreen` summary formatting
-- [ ] `app/src/test/java/dev/carloslira/cheguei/service/ScheduleAlarmManagerTest.kt` — covers `SCHED-02` `AlarmManager` exact/inexact scheduling & background FGS fallback
+- [x] `app/src/test/java/dev/carloslira/cheguei/domain/schedule/ScheduleWindowCalculatorTest.kt` — covers `SCHED-01`, `SCHED-02` overnight & DST window math (6/6 passed)
+- [x] `app/src/test/java/dev/carloslira/cheguei/domain/schedule/ScheduleSummaryFormatterTest.kt` — covers `SCHED-01` `HomeScreen` summary formatting (2/2 passed)
+- [x] `app/src/test/java/dev/carloslira/cheguei/service/ScheduleAlarmManagerTest.kt` — covers `SCHED-02` `AlarmManager` exact/inexact scheduling & background FGS fallback (4/4 passed)
 
 ---
 
@@ -70,6 +70,6 @@ created: "2026-12-29"
 - [x] Wave 0 covers all MISSING references
 - [x] No watch-mode flags
 - [x] Feedback latency < 20s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated (98/98 unit tests passing; real-device `AlarmManager`/Android 14+ FGS check tracked in Manual-Only Verifications)
