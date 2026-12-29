@@ -24,15 +24,11 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +40,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.model.LocationAlarm
+import dev.carloslira.cheguei.ui.editor.AlarmEditorSheet
 
 @Composable
 fun HomeScreen(
@@ -51,20 +48,10 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val editorPlaceholderMessage = stringResource(R.string.home_editor_placeholder)
-
-    LaunchedEffect(uiState.editorTarget) {
-        if (uiState.editorTarget != null) {
-            snackbarHostState.showSnackbar(editorPlaceholderMessage)
-            viewModel.onDismissEditorPlaceholder()
-        }
-    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = viewModel::onCreateAlarmClick,
@@ -132,6 +119,13 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    uiState.editorTarget?.let { target ->
+        AlarmEditorSheet(
+            target = target,
+            onDismiss = viewModel::onDismissEditor,
+        )
     }
 }
 
