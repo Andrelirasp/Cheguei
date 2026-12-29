@@ -99,10 +99,6 @@ class HomeViewModel internal constructor(
         _canUseFullScreenIntent.value = canUseFullScreenIntentProvider()
     }
 
-    fun refreshBatteryOptimizationStatus() {
-        refreshPermissionAndBatteryStatus()
-    }
-
     fun onDismissBatteryBanner() {
         viewModelScope.launch {
             preferencesDataStore.setBatteryPromptDismissed(true)
@@ -129,10 +125,6 @@ class HomeViewModel internal constructor(
 
     fun onDismissEditor() {
         _editorTarget.value = null
-    }
-
-    fun onDismissEditorPlaceholder() {
-        onDismissEditor()
     }
 
     private data class BannerPermissions(

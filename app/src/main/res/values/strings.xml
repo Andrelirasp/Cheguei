@@ -5,11 +5,6 @@
     <string name="home_empty_title">Nenhuma parada salva</string>
     <string name="home_empty_subtitle">Toque em + para escolher sua parada e descansar sem medo de passar do ponto.</string>
     <string name="home_monitoring_badge">Acompanhando</string>
-    <string name="home_monitoring_ready">Alarme pronto</string>
-    <string name="home_remaining_distance">Faltam %1$s</string>
-    <string name="home_more_active_alarms">+%1$d outros</string>
-    <string name="home_weak_signal_warning">Sinal fraco há mais de 30s</string>
-    <string name="home_editor_placeholder">Editor de mapa disponível na próxima etapa</string>
     <string name="home_add_alarm_cd">Adicionar alarme</string>
     <string name="home_alarm_radius">Área de %1$s</string>
     <string name="editor_title_create">Novo alarme</string>

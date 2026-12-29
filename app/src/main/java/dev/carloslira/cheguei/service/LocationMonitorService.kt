@@ -218,6 +218,7 @@ class LocationMonitorService : Service() {
             while (isActive) {
                 delay(WEAK_SIGNAL_CHECK_INTERVAL_MS)
                 if (isStopping || activeAlarms.isEmpty()) continue
+                if (monitorStateHolder.state.value is MonitorState.Triggered) continue
                 val elapsedSinceFix = SystemClock.elapsedRealtime() - lastValidFixElapsedMs
                 if (elapsedSinceFix > WEAK_SIGNAL_THRESHOLD_MS) {
                     when (val current = monitorStateHolder.state.value) {

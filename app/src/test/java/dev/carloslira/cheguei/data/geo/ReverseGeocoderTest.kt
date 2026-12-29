@@ -129,4 +129,33 @@ class ReverseGeocoderTest {
         val formatted = geocoder.formatAddress(address)
         assertTrue(formatted != null && formatted.length <= 140)
     }
+
+    @Test
+    fun `searchAddresses filters entries without coordinates and formats results`() = runTest {
+        val valid = mockk<Address> {
+            every { hasLatitude() } returns true
+            every { hasLongitude() } returns true
+            every { latitude } returns -23.5505
+            every { longitude } returns -46.6333
+            every { thoroughfare } returns "Praça da Sé"
+            every { subThoroughfare } returns null
+            every { subLocality } returns "Sé"
+            every { getAddressLine(0) } returns null
+        }
+        val withoutCoords = mockk<Address> {
+            every { hasLatitude() } returns false
+            every { hasLongitude() } returns false
+        }
+        val geocoder = ReverseGeocoder(
+            isGeocoderPresent = { true },
+            lookupAddress = { _, _ -> null },
+            lookupByName = { _, _ -> listOf(withoutCoords, valid) },
+        )
+
+        val results = geocoder.searchAddresses("Estação Sé")
+
+        assertEquals(1, results.size)
+        assertEquals("Praça da Sé — Sé", results.first().displayAddress)
+        assertEquals(-23.5505, results.first().latitude, 0.0001)
+    }
 }

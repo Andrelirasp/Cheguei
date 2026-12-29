@@ -202,11 +202,11 @@ class HomeViewModelTest {
             assertTrue(awaitItem().showBatteryOptimizationBanner)
 
             ignoringBattery = true
-            viewModel.refreshBatteryOptimizationStatus()
+            viewModel.refreshPermissionAndBatteryStatus()
             assertFalse(awaitItem().showBatteryOptimizationBanner)
 
             ignoringBattery = false
-            viewModel.refreshBatteryOptimizationStatus()
+            viewModel.refreshPermissionAndBatteryStatus()
             assertTrue(awaitItem().showBatteryOptimizationBanner)
 
             viewModel.onDismissBatteryBanner()
@@ -227,7 +227,7 @@ class HomeViewModelTest {
             viewModel.onCreateAlarmClick()
             assertEquals(EditorTarget.Create, awaitItem().editorTarget)
 
-            viewModel.onDismissEditorPlaceholder()
+            viewModel.onDismissEditor()
             assertNull(awaitItem().editorTarget)
 
             viewModel.onEditAlarmClick(99L)

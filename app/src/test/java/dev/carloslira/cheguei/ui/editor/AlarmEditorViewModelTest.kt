@@ -315,4 +315,50 @@ class AlarmEditorViewModelTest {
         assertFalse(viewModel.uiState.value.showDeleteConfirmation)
         coVerify(exactly = 1) { alarmRepository.deleteById(12L) }
     }
+
+    @Test
+    fun `onSearchAddressSubmit populates results and onSearchResultSelected applies coordinates`() = runTest {
+        val valid = mockk<android.location.Address> {
+            every { hasLatitude() } returns true
+            every { hasLongitude() } returns true
+            every { latitude } returns -23.5505
+            every { longitude } returns -46.6333
+            every { thoroughfare } returns "Praça da Sé"
+            every { subThoroughfare } returns null
+            every { subLocality } returns "Sé"
+            every { getAddressLine(0) } returns null
+        }
+        val geocoder = ReverseGeocoder(
+            isGeocoderPresent = { true },
+            lookupAddress = { _, _ -> null },
+            lookupByName = { _, _ -> listOf(valid) },
+        )
+        val viewModel = AlarmEditorViewModel(
+            alarmRepository = alarmRepository,
+            preferencesDataStore = preferencesDataStore,
+            reverseGeocoder = geocoder,
+            locationServiceController = locationServiceController,
+            hasLocationPermissionProvider = { false },
+            lastKnownLocationProvider = { null },
+        )
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChanged("Praça da Sé")
+        viewModel.onSearchAddressSubmit()
+        advanceUntilIdle()
+
+        val results = viewModel.uiState.value.searchResults
+        assertEquals(1, results.size)
+        assertFalse(viewModel.uiState.value.searchError)
+
+        viewModel.onSearchResultSelected(results.first())
+
+        val state = viewModel.uiState.value
+        assertEquals(-23.5505, state.latitude, 0.0001)
+        assertEquals(-46.6333, state.longitude, 0.0001)
+        assertEquals("Praça da Sé — Sé", state.address)
+        assertTrue(state.searchResults.isEmpty())
+        assertEquals("", state.searchQuery)
+    }
 }

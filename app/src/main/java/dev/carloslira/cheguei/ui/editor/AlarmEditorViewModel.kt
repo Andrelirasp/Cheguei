@@ -145,11 +145,16 @@ class AlarmEditorViewModel internal constructor(
     }
 
     fun onSearchQueryChanged(query: String) {
+        val isBlank = query.isBlank()
+        if (isBlank) {
+            searchJob?.cancel()
+        }
         _uiState.update {
             it.copy(
                 searchQuery = query.take(AlarmEditorUiState.MAX_ADDRESS_LENGTH),
                 searchError = false,
-                searchResults = if (query.isBlank()) emptyList() else it.searchResults,
+                isSearchingAddress = if (isBlank) false else it.isSearchingAddress,
+                searchResults = if (isBlank) emptyList() else it.searchResults,
             )
         }
     }
@@ -179,6 +184,7 @@ class AlarmEditorViewModel internal constructor(
 
     fun onSearchResultSelected(result: AddressSearchResult) {
         geocodeJob?.cancel()
+        searchJob?.cancel()
         _uiState.update {
             it.copy(
                 latitude = result.latitude,
@@ -187,6 +193,7 @@ class AlarmEditorViewModel internal constructor(
                 searchQuery = "",
                 searchResults = emptyList(),
                 searchError = false,
+                isSearchingAddress = false,
                 isGeocoding = false,
             )
         }
