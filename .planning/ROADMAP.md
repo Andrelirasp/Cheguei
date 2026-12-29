@@ -24,7 +24,7 @@
 
 - [x] **Phase 5: Release Signing & Publish Foundation** - Fixed external release keystore and reproducible local GitHub Release publish script (completed 2026-12-29)
 - [x] **Phase 6: Schema Migration v1→v2 & Headphone Audio Routing** - Non-destructive Room v2 migration and headphone-only audio routing with automatic speaker fallback (completed 2026-12-29)
-- [ ] **Phase 7: Recurring Commute Schedules** - Weekday/time-window auto-arming and disarming via AlarmManager and BOOT_COMPLETED
+- [x] **Phase 7: Recurring Commute Schedules** - Weekday/time-window auto-arming and disarming via AlarmManager and BOOT_COMPLETED (completed 2026-12-29)
 - [ ] **Phase 8: GitHub Releases In-App Auto-Update** - Throttled GitHub Releases check, SHA-256 verified APK download, and FileProvider installation flow
 
 ## Phase Details
@@ -85,5 +85,5 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 |-------|-----------|----------------|--------|-----------|
 | 5. Release Signing & Publish Foundation | v1.1 | 1/1 | Complete    | 2026-12-29 |
 | 6. Schema Migration v1→v2 & Headphone Audio Routing | v1.1 | 2/2 | Complete    | 2026-12-29 |
-| 7. Recurring Commute Schedules | v1.1 | 0/TBD | Not started | - |
+| 7. Recurring Commute Schedules | v1.1 | 3/3 | Complete    | 2026-12-29 |
 | 8. GitHub Releases In-App Auto-Update | v1.1 | 0/TBD | Not started | - |

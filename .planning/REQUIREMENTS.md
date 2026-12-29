@@ -21,8 +21,8 @@ Requirements for the v1.1 release. Each maps to roadmap phases.
 
 ### Recurring Commute Schedules
 
-- [ ] **SCHED-01**: User can configure recurring weekdays (`Seg–Dom`, with *Seg–Sex* / *Fins de semana* quick presets) and start/end time window per alarm in `AlarmEditorSheet`, persisted in Room via a single non-destructive `MIGRATION_1_2` shared with `AUDIO-01`.
-- [ ] **SCHED-02**: `AlarmManager` (`setExactAndAllowWhileIdle` guarded by `canScheduleExactAlarms()` on API 31+) and `BOOT_COMPLETED` schedule window start/end; on Android 14+ when background FGS start is blocked without `ACCESS_BACKGROUND_LOCATION`, the app arms in Room and posts a high-priority tap-to-start notification; window end disarms only schedule-armed alarms (respecting manual user stops).
+- [x] **SCHED-01**: User can configure recurring weekdays (`Seg–Dom`, with *Seg–Sex* / *Fins de semana* quick presets) and start/end time window per alarm in `AlarmEditorSheet`, persisted in Room via a single non-destructive `MIGRATION_1_2` shared with `AUDIO-01`.
+- [x] **SCHED-02**: `AlarmManager` (`setExactAndAllowWhileIdle` guarded by `canScheduleExactAlarms()` on API 31+) and `BOOT_COMPLETED` schedule window start/end; on Android 14+ when background FGS start is blocked without `ACCESS_BACKGROUND_LOCATION`, the app arms in Room and posts a high-priority tap-to-start notification; window end disarms only schedule-armed alarms (respecting manual user stops).
 
 ### GitHub Releases In-App Auto-Update
 
@@ -54,8 +54,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUDIO-01 | Phase 6 | Complete |
 | AUDIO-02 | Phase 6 | Complete |
 | AUDIO-03 | Phase 6 | Complete |
-| SCHED-01 | Phase 7 | Pending |
-| SCHED-02 | Phase 7 | Pending |
+| SCHED-01 | Phase 7 | Complete |
+| SCHED-02 | Phase 7 | Complete |
 | UPD-01 | Phase 8 | Pending |
 | UPD-02 | Phase 8 | Pending |
 

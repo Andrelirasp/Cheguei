@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.1
 milestone_name: Fone, Auto-Update & Agenda
-current_phase: 7
-current_phase_name: Recurring Commute Schedules
+current_phase: 8
+current_phase_name: GitHub Releases In-App Auto-Update
 status: planning
-stopped_at: Phase 7 context gathered
-last_updated: "2026-12-29T21:45:35.447Z"
+stopped_at: Phase 7 complete, ready to plan Phase 8
+last_updated: "2026-12-29T22:08:23.704Z"
 last_activity: 2026-12-29
-last_activity_desc: Phase 6 complete, transitioned to Phase 7
-state_head: b619b2648f6293e8deff22aba862a5d21cc91847
+last_activity_desc: Phase 7 complete, transitioned to Phase 8
+state_head: 55683bf3341f4e6aae3363727815ac61d0600517
 progress:
   total_phases: 4
-  completed_phases: 2
-  total_plans: 3
-  completed_plans: 3
-  percent: 50
+  completed_phases: 3
+  total_plans: 6
+  completed_plans: 6
+  percent: 75
 ---
 
 # Project State
@@ -29,17 +29,17 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 
 ## Current Position
 
-Phase: 7 of 8 (Recurring Commute Schedules)
+Phase: 8 of 8 (GitHub Releases In-App Auto-Update)
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-29 — Phase 6 complete, transitioned to Phase 7
+Last activity: 2026-12-29 — Phase 7 complete, transitioned to Phase 8
 
-Progress: [█████░░░░░] 50%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 18 (v1.0)
+- Total plans completed: 21 (v1.0)
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -50,6 +50,7 @@ Progress: [█████░░░░░] 50%
 | 01–04.1 (v1.0) | 15 | - | - |
 | 5 | 1 | - | - |
 | 6 | 2 | - | - |
+| 7 | 3 | - | - |
 
 *Updated after each plan completion*
 **Per-Plan Metrics:**
@@ -91,7 +92,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-29T21:45:35.396Z
-Stopped at: Phase 7 context gathered
+Stopped at: Phase 7 complete, ready to plan Phase 8
 Resume file: .planning/phases/07-recurring-commute-schedules/07-CONTEXT.md
 
 ## Operator Next Steps
