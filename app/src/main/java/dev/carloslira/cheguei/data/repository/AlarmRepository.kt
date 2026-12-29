@@ -12,5 +12,7 @@ interface AlarmRepository {
 
     suspend fun setEnabled(id: Long, enabled: Boolean)
 
+    suspend fun disableAll()
+
     suspend fun deleteById(id: Long)
 }

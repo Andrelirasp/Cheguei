@@ -38,6 +38,10 @@ class AlarmRepositoryImpl @Inject constructor(
         alarmDao.setEnabled(id, enabled)
     }
 
+    override suspend fun disableAll() {
+        alarmDao.disableAll()
+    }
+
     override suspend fun deleteById(id: Long) {
         alarmDao.deleteById(id)
     }

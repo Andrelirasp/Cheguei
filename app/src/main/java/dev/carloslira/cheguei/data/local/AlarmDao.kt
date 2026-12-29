@@ -19,6 +19,9 @@ interface AlarmDao {
     @Query("UPDATE location_alarms SET is_enabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean)
 
+    @Query("UPDATE location_alarms SET is_enabled = 0 WHERE is_enabled = 1")
+    suspend fun disableAll()
+
     @Query("DELETE FROM location_alarms WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
