@@ -12,7 +12,7 @@ Cheguei delivers an offline-first, zero-billing Android commuter alarm in four v
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Foundation, Persistence & Reactive Home** - Project setup (AGP 9.1.1, Kotlin 2.2.10, Hilt, Room, DataStore) and calm state-driven Home screen
+- [x] **Phase 1: Foundation, Persistence & Reactive Home** - Project setup (AGP 9.1.1, Kotlin 2.2.10, Hilt, Room, DataStore) and calm state-driven Home screen (completed 2026-12-29)
 - [ ] **Phase 2: Modal Map Editor & Geo Math** - Single `ModalBottomSheet` MapLibre editor, native `Geocoder`, and 64-vertex spherical radius polygon
 - [ ] **Phase 3: Adaptive Background Location Engine** - `LocationMonitorService` (`FusedLocationProviderClient`), distance-adaptive `PollingPolicy`, `TriggerValidator`, and OEM battery/permission guidance
 - [ ] **Phase 4: Lock-Screen Trigger, Audio & Debug Simulator** - `FullScreenIntent` `AlarmTriggerActivity`, `SlideToDismiss`, gradual `USAGE_ALARM` audio/vibration, and `MockRouteSimulator`
@@ -29,7 +29,7 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Saved alarms persist across app restarts and display on Home sorted with active alarms first, showing nickname prominently, street address as subtitle, and a working enable/disable toggle.
   3. When an alarm is active, Home displays a calm monitoring highlight card with an animated radar pulse, destination nickname, and live remaining distance without raw GPS telemetry clutter.
   4. User can tap any saved alarm card or the single `+` FAB to initiate editing/creation, and sees a discreet GPS warning only when signal is weak or lost for more than 30 seconds.
-**Plans:** 5/5 plans executed
+**Plans:** 5/5 plans complete
 
 Plans:
 **Wave 1**
@@ -93,7 +93,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation, Persistence & Reactive Home | 5/5 | In Progress | - |
+| 1. Foundation, Persistence & Reactive Home | 5/5 | Complete    | 2026-12-29 |
 | 2. Modal Map Editor & Geo Math | 0/TBD | Not started | - |
 | 3. Adaptive Background Location Engine | 0/TBD | Not started | - |
 | 4. Lock-Screen Trigger, Audio & Debug Simulator | 0/TBD | Not started | - |
