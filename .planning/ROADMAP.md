@@ -22,7 +22,7 @@
 
 **Milestone Goal:** Tornar o Cheguei mais prático no uso diário com áudio exclusivo para fones, agendamentos recorrentes por dia/horário, atualização in-app via GitHub Releases e fluxo de release local assinada.
 
-- [ ] **Phase 5: Release Signing & Publish Foundation** - Fixed external release keystore and reproducible local GitHub Release publish script
+- [x] **Phase 5: Release Signing & Publish Foundation** - Fixed external release keystore and reproducible local GitHub Release publish script (completed 2026-12-29)
 - [ ] **Phase 6: Schema Migration v1→v2 & Headphone Audio Routing** - Non-destructive Room v2 migration and headphone-only audio routing with automatic speaker fallback
 - [ ] **Phase 7: Recurring Commute Schedules** - Weekday/time-window auto-arming and disarming via AlarmManager and BOOT_COMPLETED
 - [ ] **Phase 8: GitHub Releases In-App Auto-Update** - Throttled GitHub Releases check, SHA-256 verified APK download, and FileProvider installation flow
@@ -36,7 +36,7 @@
 **Success Criteria** (what must be TRUE):
   1. Building `assembleRelease` signs the APK using an external `.jks` keystore configured via gitignored `keystore.properties`, with `.jks` and credential files excluded from Git tracking.
   2. Running `scripts/release.sh` executes unit tests, builds the signed release APK, generates a matching SHA-256 `checksum.txt`, and publishes both artifacts to a GitHub Release via `gh release create`.
-**Plans**: 1/1 plans executed
+**Plans**: 1/1 plans complete
 
 Plans:
 - [x] 05-01-PLAN.md — Configure external release signing, strict guard, and reproducible `scripts/release.sh` publish pipeline
@@ -79,7 +79,7 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 5. Release Signing & Publish Foundation | v1.1 | 1/1 | In Progress | - |
+| 5. Release Signing & Publish Foundation | v1.1 | 1/1 | Complete    | 2026-12-29 |
 | 6. Schema Migration v1→v2 & Headphone Audio Routing | v1.1 | 0/TBD | Not started | - |
 | 7. Recurring Commute Schedules | v1.1 | 0/TBD | Not started | - |
 | 8. GitHub Releases In-App Auto-Update | v1.1 | 0/TBD | Not started | - |
