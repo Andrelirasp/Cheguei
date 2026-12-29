@@ -10,8 +10,8 @@ Requirements for the v1.1 release. Each maps to roadmap phases.
 
 ### Release & Distribution
 
-- [ ] **REL-01**: `app/build.gradle.kts` configures `signingConfigs.release` reading gitignored `keystore.properties` pointing to a fixed external `.jks` keystore outside Git (with `.gitignore` protection).
-- [ ] **REL-02**: Local publish script (`scripts/release.sh`) runs unit tests, builds `assembleRelease`, generates SHA-256 `checksum.txt`, and publishes the signed APK + checksum via `gh release create`.
+- [x] **REL-01**: `app/build.gradle.kts` configures `signingConfigs.release` reading gitignored `keystore.properties` pointing to a fixed external `.jks` keystore outside Git (with `.gitignore` protection).
+- [x] **REL-02**: Local publish script (`scripts/release.sh`) runs unit tests, builds `assembleRelease`, generates SHA-256 `checksum.txt`, and publishes the signed APK + checksum via `gh release create`.
 
 ### Headphone-Only Audio Routing
 
@@ -49,8 +49,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| REL-01 | Phase 5 | Pending |
-| REL-02 | Phase 5 | Pending |
+| REL-01 | Phase 5 | Complete |
+| REL-02 | Phase 5 | Complete |
 | AUDIO-01 | Phase 6 | Pending |
 | AUDIO-02 | Phase 6 | Pending |
 | AUDIO-03 | Phase 6 | Pending |
