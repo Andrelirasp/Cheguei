@@ -3,10 +3,16 @@ package dev.carloslira.cheguei.ui.home
 import app.cash.turbine.test
 import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
+import dev.carloslira.cheguei.data.update.UpdateRepository
 import dev.carloslira.cheguei.domain.geo.formatDistance
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
 import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.domain.update.ChecksumMismatchException
+import dev.carloslira.cheguei.domain.update.ReleaseInfo
+import dev.carloslira.cheguei.domain.update.UpdateCheckResult
+import dev.carloslira.cheguei.domain.update.UpdateDownloadState
+import dev.carloslira.cheguei.domain.update.UpdateErrorReason
 import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.service.MonitorStateHolder
 import dev.carloslira.cheguei.ui.editor.EditorTarget
@@ -17,7 +23,10 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -30,6 +39,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -38,8 +48,11 @@ class HomeViewModelTest {
     private lateinit var alarmRepository: AlarmRepository
     private lateinit var alarmsFlow: MutableStateFlow<List<LocationAlarm>>
     private lateinit var batteryDismissedFlow: MutableStateFlow<Boolean>
+    private lateinit var lastUpdateCheckFlow: MutableStateFlow<Long>
+    private lateinit var dismissedVersionFlow: MutableStateFlow<String?>
     private lateinit var preferencesDataStore: PreferencesDataStore
     private lateinit var locationServiceController: LocationServiceController
+    private lateinit var updateRepository: UpdateRepository
     private lateinit var monitorStateHolder: MonitorStateHolder
 
     @Before
@@ -47,14 +60,23 @@ class HomeViewModelTest {
         Dispatchers.setMain(testDispatcher)
         alarmsFlow = MutableStateFlow(emptyList())
         batteryDismissedFlow = MutableStateFlow(false)
+        lastUpdateCheckFlow = MutableStateFlow(0L)
+        dismissedVersionFlow = MutableStateFlow(null)
         alarmRepository = mockk(relaxed = true)
         preferencesDataStore = mockk(relaxed = true)
         locationServiceController = mockk(relaxed = true)
+        updateRepository = mockk(relaxed = true)
         every { alarmRepository.observeAlarms() } returns alarmsFlow
         every { preferencesDataStore.batteryPromptDismissed } returns batteryDismissedFlow
+        every { preferencesDataStore.lastUpdateCheckEpochMs } returns lastUpdateCheckFlow
+        every { preferencesDataStore.dismissedUpdateVersion } returns dismissedVersionFlow
         coEvery { alarmRepository.setEnabled(any(), any()) } returns Unit
         coEvery { preferencesDataStore.setBatteryPromptDismissed(any()) } coAnswers {
             batteryDismissedFlow.value = firstArg()
+        }
+        coEvery { updateRepository.checkForUpdate(any()) } returns UpdateCheckResult.SkippedCooldown
+        coEvery { updateRepository.dismissVersion(any()) } coAnswers {
+            dismissedVersionFlow.value = firstArg()
         }
         monitorStateHolder = MonitorStateHolder()
     }
@@ -62,13 +84,18 @@ class HomeViewModelTest {
     private fun createViewModel(
         isIgnoringBatteryOptimizations: () -> Boolean = { true },
         canUseFullScreenIntent: () -> Boolean = { true },
+        canRequestPackageInstalls: () -> Boolean = { true },
+        currentVersionName: () -> String = { "1.0.0" },
     ) = HomeViewModel(
         alarmRepository = alarmRepository,
         monitorStateHolder = monitorStateHolder,
         preferencesDataStore = preferencesDataStore,
         locationServiceController = locationServiceController,
+        updateRepository = updateRepository,
         isIgnoringBatteryOptimizationsProvider = isIgnoringBatteryOptimizations,
         canUseFullScreenIntentProvider = canUseFullScreenIntent,
+        canRequestPackageInstallsProvider = canRequestPackageInstalls,
+        currentVersionNameProvider = currentVersionName,
     )
 
     @After
@@ -89,6 +116,16 @@ class HomeViewModelTest {
         radiusMeters = 500,
         isEnabled = isEnabled,
         createdAt = 1_000L + id,
+    )
+
+    private fun sampleRelease(tagName: String = "v1.1.0") = ReleaseInfo(
+        tagName = tagName,
+        apkDownloadUrl = "https://github.com/carloslira/Cheguei/releases/download/$tagName/cheguei.apk",
+        apkFileName = "cheguei.apk",
+        apkSizeBytes = 10_000L,
+        checksumDownloadUrl = "https://github.com/carloslira/Cheguei/releases/download/$tagName/SHA256SUMS",
+        releaseNotes = "Melhorias de estabilidade",
+        htmlUrl = "https://github.com/carloslira/Cheguei/releases/tag/$tagName",
     )
 
     @Test
@@ -278,6 +315,181 @@ class HomeViewModelTest {
             monitorStateHolder.reset()
             assertNull(awaitItem().triggeredAlarm)
 
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `init silently checks for update and exposes banner and badge when available`() = runTest {
+        val release = sampleRelease("v1.1.0")
+        coEvery { updateRepository.checkForUpdate(manual = false) } returns
+            UpdateCheckResult.UpdateAvailable(release = release, isDismissed = false)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            assertEquals(HomeUiState(), awaitItem())
+            advanceUntilIdle()
+            val state = expectMostRecentItem()
+            assertTrue(state.updateState.hasAvailableUpdate)
+            assertTrue(state.updateState.showUpdateBanner)
+            assertEquals(UpdatePhase.Available(release), state.updateState.phase)
+            coVerify(exactly = 1) { updateRepository.checkForUpdate(manual = false) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onCheckForUpdatesClick handles Available, UpToDate, and Error states`() = runTest {
+        val release = sampleRelease("v1.2.0")
+        coEvery { updateRepository.checkForUpdate(manual = true) } returnsMany listOf(
+            UpdateCheckResult.UpdateAvailable(release = release, isDismissed = false),
+            UpdateCheckResult.UpToDate,
+            UpdateCheckResult.Error(UpdateErrorReason.RATE_LIMITED),
+        )
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            assertEquals(HomeUiState(), awaitItem())
+
+            viewModel.onCheckForUpdatesClick()
+            advanceUntilIdle()
+            assertEquals(UpdatePhase.Available(release), expectMostRecentItem().updateState.phase)
+
+            viewModel.onCheckForUpdatesClick()
+            advanceUntilIdle()
+            assertEquals(UpdatePhase.UpToDate, expectMostRecentItem().updateState.phase)
+
+            viewModel.onCheckForUpdatesClick()
+            advanceUntilIdle()
+            assertEquals(
+                UpdatePhase.Error(UpdateUiErrorReason.RATE_LIMITED, null),
+                expectMostRecentItem().updateState.phase,
+            )
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onDismissUpdateBanner persists dismissed version and hides banner while keeping badge`() = runTest {
+        val release = sampleRelease("v1.1.0")
+        coEvery { updateRepository.checkForUpdate(manual = false) } returns
+            UpdateCheckResult.UpdateAvailable(release = release, isDismissed = false)
+
+        val viewModel = createViewModel()
+
+        viewModel.uiState.test {
+            assertEquals(HomeUiState(), awaitItem())
+            advanceUntilIdle()
+            val beforeDismiss = expectMostRecentItem()
+            assertTrue(beforeDismiss.updateState.showUpdateBanner)
+            assertTrue(beforeDismiss.updateState.hasAvailableUpdate)
+
+            viewModel.onDismissUpdateBanner()
+            advanceUntilIdle()
+
+            val afterDismiss = expectMostRecentItem()
+            assertFalse(afterDismiss.updateState.showUpdateBanner)
+            assertTrue(afterDismiss.updateState.hasAvailableUpdate)
+            coVerify(exactly = 1) { updateRepository.dismissVersion("v1.1.0") }
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `download progress, cancel, checksum error, and retry transition phases properly`() = runTest {
+        val release = sampleRelease("v1.1.0")
+        val apkFile = File("/tmp/cheguei-update.apk")
+        coEvery { updateRepository.checkForUpdate(manual = false) } returns
+            UpdateCheckResult.UpdateAvailable(release = release, isDismissed = false)
+        every { updateRepository.downloadAndVerify(release) } returnsMany listOf(
+            flow {
+                emit(UpdateDownloadState.Downloading(0.3f, 3_000L, 10_000L))
+                awaitCancellation()
+            },
+            flow {
+                emit(UpdateDownloadState.Downloading(0.5f, 5_000L, 10_000L))
+                emit(UpdateDownloadState.Verifying)
+                throw ChecksumMismatchException("mismatch")
+            },
+            flowOf(
+                UpdateDownloadState.Downloading(1.0f, 10_000L, 10_000L),
+                UpdateDownloadState.Verifying,
+                UpdateDownloadState.Verified(apkFile),
+            ),
+        )
+
+        val viewModel = createViewModel(canRequestPackageInstalls = { true })
+
+        viewModel.uiState.test {
+            assertEquals(HomeUiState(), awaitItem())
+            advanceUntilIdle()
+
+            viewModel.onStartUpdateDownload()
+            advanceUntilIdle()
+            assertEquals(
+                UpdatePhase.Downloading(release, 0.3f, 3_000L, 10_000L),
+                expectMostRecentItem().updateState.phase,
+            )
+
+            viewModel.onCancelUpdateDownload()
+            advanceUntilIdle()
+            assertEquals(UpdatePhase.Available(release), expectMostRecentItem().updateState.phase)
+
+            viewModel.onStartUpdateDownload()
+            advanceUntilIdle()
+            assertEquals(
+                UpdatePhase.Error(UpdateUiErrorReason.CHECKSUM_MISMATCH, release),
+                expectMostRecentItem().updateState.phase,
+            )
+
+            viewModel.onStartUpdateDownload()
+            advanceUntilIdle()
+            assertEquals(
+                UpdatePhase.ReadyToInstall(release, apkFile),
+                expectMostRecentItem().updateState.phase,
+            )
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `AwaitingInstallPermission transitions to ReadyToInstall on ON_RESUME without re-downloading`() = runTest {
+        val release = sampleRelease("v1.1.0")
+        val apkFile = File("/tmp/cheguei-update.apk")
+        var canInstall = false
+        coEvery { updateRepository.checkForUpdate(manual = false) } returns
+            UpdateCheckResult.UpdateAvailable(release = release, isDismissed = false)
+        every { updateRepository.downloadAndVerify(release) } returns flowOf(
+            UpdateDownloadState.Verified(apkFile),
+        )
+
+        val viewModel = createViewModel(canRequestPackageInstalls = { canInstall })
+
+        viewModel.uiState.test {
+            assertEquals(HomeUiState(), awaitItem())
+            advanceUntilIdle()
+
+            viewModel.onStartUpdateDownload()
+            advanceUntilIdle()
+            assertEquals(
+                UpdatePhase.AwaitingInstallPermission(release, apkFile),
+                expectMostRecentItem().updateState.phase,
+            )
+
+            canInstall = true
+            viewModel.refreshPermissionAndBatteryStatus()
+            advanceUntilIdle()
+            assertEquals(
+                UpdatePhase.ReadyToInstall(release, apkFile),
+                expectMostRecentItem().updateState.phase,
+            )
+
+            verify(exactly = 1) { updateRepository.downloadAndVerify(release) }
             cancelAndIgnoreRemainingEvents()
         }
     }
