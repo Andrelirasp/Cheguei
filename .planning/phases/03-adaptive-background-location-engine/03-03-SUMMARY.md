@@ -4,6 +4,7 @@ plan: 03
 subsystem: ui-permissions-battery
 tags: [permissions, battery-optimization, compose, viewmodel, location-service-controller, unit-tests]
 status: complete
+requirements-completed: [LOC-05]
 requires:
   - phase: 03-adaptive-background-location-engine
     plan: 02

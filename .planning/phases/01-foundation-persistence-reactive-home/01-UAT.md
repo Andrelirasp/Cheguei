@@ -1,18 +1,12 @@
 ---
-status: testing
+status: complete
 phase: 01-Foundation, Persistence & Reactive Home
 source: [01-VERIFICATION.md]
 started: 2026-12-29T15:24:30Z
-updated: 2026-12-29T15:24:30Z
+updated: 2026-12-29T20:22:00Z
 ---
 
-## Current Test
-
-number: 3
-name: Radar Pulse Animation & Multi-Active Switch Feel
-expected: |
-  Observe `ActiveMonitorCard` concentric radar pulse smoothness, destination nickname + clean distance formatting, and switch toggling without layout flicker. (Note: alarm creation UI lands in Phase 2, so on-device live list/pulse testing can be confirmed in Phase 2 or skipped/passed if desired.)
-awaiting: user response
+> Note: All 3 Phase 1 UAT checks passed; subsequent on-device verification across `03-UAT.md`, `04-UAT.md`, and commit `3c365d6` confirmed the simplified Home `AlarmStatusDot` + persistent notification distance UX.
 
 ## Tests
 

@@ -4,6 +4,7 @@ plan: 02
 subsystem: location-engine
 tags: [foreground-service, fused-location, notifications, hilt, unit-tests]
 status: complete
+requirements-completed: [LOC-01, LOC-02, LOC-04]
 requires:
   - phase: 03-adaptive-background-location-engine
     plan: 01

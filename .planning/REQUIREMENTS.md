@@ -15,7 +15,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Home Screen
 
-- [x] **HOME-01**: User sees a calm active monitoring highlight card when an alarm is active, showing animated radar pulse, destination nickname, and live remaining distance (no raw `±4 m` GPS clutter).
+- [x] **HOME-01**: User sees a calm inline pulsing `AlarmStatusDot` next to active alarm titles on Home while live remaining distance is shown in the persistent monitoring notification (replacing the redundant Home highlight card in commit `3c365d6`, with no raw `±4 m` GPS clutter).
 - [x] **HOME-02**: User sees saved alarms sorted with active ones first, displaying nickname prominently, street address as subtle subtitle, and a quick enable/disable toggle.
 - [x] **HOME-03**: User can tap any saved alarm card to edit it or tap the single `+` FAB to create a new alarm.
 - [x] **HOME-04**: User sees a discreet warning only when GPS signal is weak or lost for >30s, keeping the interface calm during normal tracking.

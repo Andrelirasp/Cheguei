@@ -4,6 +4,7 @@ plan: 01
 subsystem: location-engine
 tags: [play-services-location, polling-policy, trigger-validator, room, unit-tests]
 status: complete
+requirements-completed: [LOC-01, LOC-02, LOC-03]
 requires:
   - phase: 01-foundation-persistence-reactive-home
     provides: Room AlarmDao, AlarmRepository, LocationAlarm model
