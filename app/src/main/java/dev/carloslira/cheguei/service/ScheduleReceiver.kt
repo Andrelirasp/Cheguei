@@ -1,0 +1,140 @@
+package dev.carloslira.cheguei.service
+
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import dagger.hilt.android.AndroidEntryPoint
+import dev.carloslira.cheguei.data.repository.AlarmRepository
+import dev.carloslira.cheguei.domain.schedule.ScheduleTransitionType
+import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.ZonedDateTime
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class ScheduleReceiver : BroadcastReceiver() {
+
+    @Inject
+    lateinit var alarmRepository: AlarmRepository
+
+    @Inject
+    lateinit var scheduleAlarmManager: ScheduleAlarmManager
+
+    @Inject
+    lateinit var locationServiceController: LocationServiceController
+
+    @Inject
+    lateinit var monitoringNotificationHelper: MonitoringNotificationHelper
+
+    @Inject
+    lateinit var scheduleWindowCalculator: ScheduleWindowCalculator
+
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent == null) return
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                withTimeoutOrNull(RECEIVER_TIMEOUT_MS) {
+                    handleIntent(intent)
+                }
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    private suspend fun handleIntent(intent: Intent) {
+        when (intent.action) {
+            ACTION_SCHEDULE_TRANSITION -> handleScheduleTransition(intent)
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+            -> handleRescheduleAll()
+        }
+    }
+
+    private suspend fun handleScheduleTransition(intent: Intent) {
+        val alarmId = intent.getLongExtra(EXTRA_ALARM_ID, -1L)
+        if (alarmId <= 0L) return
+
+        val transitionType = intent.getStringExtra(EXTRA_TRANSITION_TYPE)
+            ?.let { raw -> runCatching { ScheduleTransitionType.valueOf(raw) }.getOrNull() }
+            ?: return
+
+        val alarm = alarmRepository.getById(alarmId)
+        if (alarm == null || !alarm.scheduleEnabled) {
+            scheduleAlarmManager.cancelForAlarm(alarmId)
+            return
+        }
+
+        when (transitionType) {
+            ScheduleTransitionType.START -> {
+                alarmRepository.armBySchedule(alarmId)
+                val started = locationServiceController.tryStartMonitoringFromSchedule()
+                if (!started) {
+                    monitoringNotificationHelper.showScheduleTapToStartNotification(alarm.label)
+                }
+                scheduleAlarmManager.scheduleForAlarm(alarm)
+            }
+
+            ScheduleTransitionType.END -> {
+                alarmRepository.disarmIfArmedBySchedule(alarmId)
+                val hasActive = alarmRepository.observeAlarms().first().any { it.isEnabled }
+                if (!hasActive) {
+                    locationServiceController.syncMonitoring(false)
+                    monitoringNotificationHelper.cancelScheduleTapToStartNotification()
+                }
+                scheduleAlarmManager.scheduleForAlarm(alarm)
+            }
+        }
+    }
+
+    private suspend fun handleRescheduleAll() {
+        val scheduledAlarms = alarmRepository.getScheduledAlarms()
+        scheduleAlarmManager.rescheduleAll(scheduledAlarms)
+
+        val now = ZonedDateTime.now()
+        var tapToStartLabel: String? = null
+        for (alarm in scheduledAlarms) {
+            val insideWindow = scheduleWindowCalculator.isInsideWindow(
+                daysMask = alarm.scheduleDaysMask,
+                startMinutes = alarm.scheduleStartMinutes,
+                endMinutes = alarm.scheduleEndMinutes,
+                now = now,
+            )
+            if (insideWindow && alarm.isEnabled) {
+                tapToStartLabel = tapToStartLabel ?: alarm.label
+            } else if (!insideWindow && alarm.armedBySchedule) {
+                alarmRepository.disarmIfArmedBySchedule(alarm.id)
+            }
+        }
+
+        val enabledAlarms = alarmRepository.observeAlarms().first().filter { it.isEnabled }
+        if (enabledAlarms.isNotEmpty()) {
+            val started = locationServiceController.tryStartMonitoringFromSchedule()
+            if (!started) {
+                monitoringNotificationHelper.showScheduleTapToStartNotification(
+                    tapToStartLabel ?: enabledAlarms.first().label,
+                )
+            }
+        } else {
+            locationServiceController.syncMonitoring(false)
+            monitoringNotificationHelper.cancelScheduleTapToStartNotification()
+        }
+    }
+
+    companion object {
+        const val ACTION_SCHEDULE_TRANSITION = "dev.carloslira.cheguei.action.SCHEDULE_TRANSITION"
+        const val EXTRA_ALARM_ID = "extra_alarm_id"
+        const val EXTRA_TRANSITION_TYPE = "extra_transition_type"
+        private const val RECEIVER_TIMEOUT_MS = 8_000L
+    }
+}

@@ -156,6 +156,31 @@ class MonitoringNotificationHelper @Inject constructor(
         notificationManager?.cancel(notificationIdForArrival(alarmId))
     }
 
+    fun showScheduleTapToStartNotification(alarmLabel: String) {
+        val manager = notificationManager ?: return
+        ensureChannels()
+        if (!canPostNotifications()) {
+            return
+        }
+        val openAppIntent = createOpenAppPendingIntent()
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_ARRIVAL_ALARM)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(context.getString(R.string.notification_schedule_tap_title))
+            .setContentText(context.getString(R.string.notification_schedule_tap_body, alarmLabel))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent)
+            .build()
+
+        manager.notify(NOTIFICATION_ID_SCHEDULE_TAP_TO_START, notification)
+    }
+
+    fun cancelScheduleTapToStartNotification() {
+        notificationManager?.cancel(NOTIFICATION_ID_SCHEDULE_TAP_TO_START)
+    }
+
     internal fun formatMonitoringText(
         label: String,
         remainingMeters: Float?,
@@ -231,6 +256,7 @@ class MonitoringNotificationHelper @Inject constructor(
         const val LEGACY_CHANNEL_ID_ARRIVAL = "arrival_channel"
         const val CHANNEL_ID_ARRIVAL_ALARM = "arrival_alarm_channel"
         const val NOTIFICATION_ID_MONITORING = 1001
+        const val NOTIFICATION_ID_SCHEDULE_TAP_TO_START = 1002
         const val ALARM_TRIGGER_ACTIVITY_CLASS = "dev.carloslira.cheguei.ui.trigger.AlarmTriggerActivity"
         const val EXTRA_ALARM_ID = "extra_alarm_id"
         const val EXTRA_ALARM_LABEL = "extra_alarm_label"

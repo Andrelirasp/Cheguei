@@ -48,4 +48,18 @@ class LocationServiceController internal constructor(
             stopMonitoringService()
         }
     }
+
+    fun tryStartMonitoringFromSchedule(): Boolean {
+        if (!hasLocationPermission()) {
+            return false
+        }
+        return try {
+            startForegroundMonitoringService()
+            true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
 }
