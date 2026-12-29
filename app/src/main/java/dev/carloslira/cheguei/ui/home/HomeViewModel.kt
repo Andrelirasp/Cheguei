@@ -69,7 +69,11 @@ class HomeViewModel @Inject constructor(
         _editorTarget.value = EditorTarget.Edit(alarmId)
     }
 
-    fun onDismissEditorPlaceholder() {
+    fun onDismissEditor() {
         _editorTarget.value = null
+    }
+
+    fun onDismissEditorPlaceholder() {
+        onDismissEditor()
     }
 }
