@@ -32,10 +32,19 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans:** 5 plans
 
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md — Gradle 9.3.1 / AGP 9.1.1 scaffold, `libs.versions.toml`, and `AndroidManifest.xml`
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Walking skeleton: `ChegueiApp` (Hilt + MapLibre), fixed Dark Mode theme, and thin `HomeScreen` slice
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-03-PLAN.md — Domain models and Room `location_alarms` schema, DAO, and Hilt `DatabaseModule`
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-04-PLAN.md — Sanitized `AlarmRepositoryImpl`, `PreferencesDataStore`, and `@Singleton MonitorStateHolder`
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 01-05-PLAN.md — Reactive `HomeViewModel`, `ActiveMonitorCard` radar pulse, and calm `HomeScreen` UI
 **UI hint**: yes
 
