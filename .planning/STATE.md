@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 01
 current_phase_name: Foundation, Persistence & Reactive Home
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-29T15:08:52.452Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-29T15:13:00.714Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 01 execution started
-state_head: ed09d6dc44f2f5d903ef2f7f76458365a5a9f21c
+state_head: 155c6254c2fe8a0c3ecc465fa3996e9401fb6ba8
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 5
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 ## Current Position
 
 Phase: 01 (Foundation, Persistence & Reactive Home) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: Ready to execute
 Last activity: 2026-12-29 — Phase 01 execution started
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01-01 | 2 min | 2 tasks | 14 files |
+| Phase 01 P01-02 | 3 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,8 @@ Recent decisions affecting current work:
 - [Init]: `FusedLocationProviderClient` inside `ForegroundService` (`foregroundServiceType="location"`) + `StateFlow` (`MonitorStateHolder`), never `GeofencingClient` or `LocalBroadcastManager`
 - [Phase 01]: D-01: Base package and applicationId set to dev.carloslira.cheguei
 - [Phase 01]: D-02: SDK floor set to minSdk 26, compileSdk 36, targetSdk 36 with Java 17
+- [Phase 01]: D-05: Fixed night-friendly Material 3 Dark Mode palette (#0B0F14 background, #5EC2E6 primary, dynamicColor = false)
+- [Phase 01]: Aligned AndroidX versions in libs.versions.toml (composeBom 2026.03.01, coreKtx 1.18.0, activityCompose 1.12.4, lifecycle 2.10.0, hiltCompose 1.3.0) to compileSdk 36
 
 ### Pending Todos
 
@@ -87,6 +90,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-29T15:08:52.420Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-29T15:13:00.678Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None

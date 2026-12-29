@@ -29,14 +29,14 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Saved alarms persist across app restarts and display on Home sorted with active alarms first, showing nickname prominently, street address as subtitle, and a working enable/disable toggle.
   3. When an alarm is active, Home displays a calm monitoring highlight card with an animated radar pulse, destination nickname, and live remaining distance without raw GPS telemetry clutter.
   4. User can tap any saved alarm card or the single `+` FAB to initiate editing/creation, and sees a discreet GPS warning only when signal is weak or lost for more than 30 seconds.
-**Plans:** 1/5 plans executed
+**Plans:** 2/5 plans executed
 
 Plans:
 **Wave 1**
 - [x] 01-01-PLAN.md — Gradle 9.3.1 / AGP 9.1.1 scaffold, `libs.versions.toml`, and `AndroidManifest.xml`
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 01-02-PLAN.md — Walking skeleton: `ChegueiApp` (Hilt + MapLibre), fixed Dark Mode theme, and thin `HomeScreen` slice
+- [x] 01-02-PLAN.md — Walking skeleton: `ChegueiApp` (Hilt + MapLibre), fixed Dark Mode theme, and thin `HomeScreen` slice
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 01-03-PLAN.md — Domain models and Room `location_alarms` schema, DAO, and Hilt `DatabaseModule`
@@ -93,7 +93,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation, Persistence & Reactive Home | 1/5 | In Progress | - |
+| 1. Foundation, Persistence & Reactive Home | 2/5 | In Progress | - |
 | 2. Modal Map Editor & Geo Math | 0/TBD | Not started | - |
 | 3. Adaptive Background Location Engine | 0/TBD | Not started | - |
 | 4. Lock-Screen Trigger, Audio & Debug Simulator | 0/TBD | Not started | - |

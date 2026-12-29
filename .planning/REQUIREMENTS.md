@@ -9,7 +9,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Foundation & Persistence
 
-- [ ] **FOUND-01**: Android project configured with AGP 9.1.1, Kotlin 2.2.10, KSP 2.3.16, Jetpack Compose (Material 3 Dark Mode), and Hilt 2.61.
+- [x] **FOUND-01**: Android project configured with AGP 9.1.1, Kotlin 2.2.10, KSP 2.3.16, Jetpack Compose (Material 3 Dark Mode), and Hilt 2.61.
 - [ ] **FOUND-02**: User's location alarms are persisted locally in Room (`location_alarms` table) with label, address, coordinates, radius in meters, trigger type (`ENTER`/`EXIT`), enabled state, gradual volume, vibration, and created timestamp.
 - [ ] **FOUND-03**: Monitoring state (`MonitorStateHolder` via `StateFlow<MonitorState>`) and simple preferences (DataStore) survive service restarts without using deprecated `LocalBroadcastManager`.
 
@@ -77,7 +77,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FOUND-01 | Phase 1 | Pending |
+| FOUND-01 | Phase 1 | Complete |
 | FOUND-02 | Phase 1 | Pending |
 | FOUND-03 | Phase 1 | Pending |
 | HOME-01 | Phase 1 | Pending |
