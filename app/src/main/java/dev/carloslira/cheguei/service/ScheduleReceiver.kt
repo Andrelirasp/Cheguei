@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
 import dev.carloslira.cheguei.data.repository.AlarmRepository
+import dev.carloslira.cheguei.domain.model.MonitorState
 import dev.carloslira.cheguei.domain.schedule.ScheduleTransitionType
 import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,9 @@ class ScheduleReceiver : BroadcastReceiver() {
     @Inject
     lateinit var scheduleWindowCalculator: ScheduleWindowCalculator
 
+    @Inject
+    lateinit var monitorStateHolder: MonitorStateHolder
+
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent == null) return
         val pendingResult = goAsync()
@@ -49,7 +53,7 @@ class ScheduleReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun handleIntent(intent: Intent) {
+    internal suspend fun handleIntent(intent: Intent) {
         when (intent.action) {
             ACTION_SCHEDULE_TRANSITION -> handleScheduleTransition(intent)
             Intent.ACTION_BOOT_COMPLETED,
@@ -86,7 +90,7 @@ class ScheduleReceiver : BroadcastReceiver() {
             }
 
             ScheduleTransitionType.END -> {
-                alarmRepository.disarmIfArmedBySchedule(alarmId)
+                disarmAndClearTriggerIfNeeded(alarmId)
                 val hasActive = alarmRepository.observeAlarms().first().any { it.isEnabled }
                 if (!hasActive) {
                     locationServiceController.syncMonitoring(false)
@@ -113,7 +117,7 @@ class ScheduleReceiver : BroadcastReceiver() {
             if (insideWindow && alarm.isEnabled) {
                 tapToStartLabel = tapToStartLabel ?: alarm.label
             } else if (!insideWindow && alarm.armedBySchedule) {
-                alarmRepository.disarmIfArmedBySchedule(alarm.id)
+                disarmAndClearTriggerIfNeeded(alarm.id)
             }
         }
 
@@ -128,6 +132,15 @@ class ScheduleReceiver : BroadcastReceiver() {
         } else {
             locationServiceController.syncMonitoring(false)
             monitoringNotificationHelper.cancelScheduleTapToStartNotification()
+        }
+    }
+
+    private suspend fun disarmAndClearTriggerIfNeeded(alarmId: Long) {
+        alarmRepository.disarmIfArmedBySchedule(alarmId)
+        val triggered = monitorStateHolder.state.value as? MonitorState.Triggered
+        if (triggered?.alarmId == alarmId) {
+            monitoringNotificationHelper.cancelArrivalNotification(alarmId)
+            monitorStateHolder.reset()
         }
     }
 
