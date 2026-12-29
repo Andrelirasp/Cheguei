@@ -52,7 +52,7 @@ Pre-populated from `app/src/main/java/dev/carloslira/cheguei/ui/theme/Type.kt` (
 | Role | Size | Weight | Line Height | Usage in Phase 02 |
 |------|------|--------|-------------|-------------------|
 | Body | 16.sp | 400 (Normal) | 1.50 (24.sp) | `OutlinedTextField` input, geocoded street address, switch row labels |
-| Label | 12.sp | 500 (Medium) | 1.33 (16.sp) | Helper text, coordinate fallback caption, slider min/max bounds (`200 m` / `5 km`) |
+| Label | 12.sp | 400 (Normal) | 1.33 (16.sp) | Helper text, coordinate fallback caption, slider min/max bounds (`200 m` / `5 km`) |
 | Heading | 16.sp | 600 (SemiBold) | 1.38 (22.sp) | Section labels (*"Raio do alerta"*, *"Quando avisar"*), confirmation dialog title |
 | Display | 22.sp | 600 (SemiBold) | 1.27 (28.sp) | Sheet header (*"Novo alarme"* / *"Editar alarme"*), live radius readout (`500 m` / `1.2 km`) |
 
