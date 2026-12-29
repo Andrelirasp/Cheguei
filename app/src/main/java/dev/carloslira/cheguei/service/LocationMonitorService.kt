@@ -19,6 +19,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import dagger.hilt.android.AndroidEntryPoint
+import dev.carloslira.cheguei.BuildConfig
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.location.LocationFix
@@ -28,6 +29,7 @@ import dev.carloslira.cheguei.domain.location.TriggerValidator
 import dev.carloslira.cheguei.domain.location.ValidationResult
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
+import dev.carloslira.cheguei.ui.debug.MockRouteSimulator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -145,7 +147,33 @@ class LocationMonitorService : Service() {
         startObservingAlarmsIfNeeded()
         startWeakSignalTickerIfNeeded()
 
+        if (BuildConfig.DEBUG && intent?.action == ACTION_INJECT_MOCK_LOCATION) {
+            handleMockLocationIntent(intent)
+        }
+
         return START_STICKY
+    }
+
+    private fun handleMockLocationIntent(intent: Intent) {
+        if (!BuildConfig.DEBUG) return
+        val lat = intent.getDoubleExtra(EXTRA_LATITUDE, Double.NaN)
+        val lng = intent.getDoubleExtra(EXTRA_LONGITUDE, Double.NaN)
+        if (!MockRouteSimulator.isValidCoordinate(lat, lng)) return
+
+        val accuracy = intent.getFloatExtra(EXTRA_ACCURACY, 12f).coerceAtLeast(1f)
+        val resetValidator = intent.getBooleanExtra(EXTRA_RESET_VALIDATOR, false)
+        if (resetValidator) {
+            triggerValidator.reset()
+        }
+
+        val mockLocation = Location("mock").apply {
+            latitude = lat
+            longitude = lng
+            this.accuracy = accuracy
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        handleLocation(mockLocation)
     }
 
     override fun onDestroy() {
@@ -361,6 +389,11 @@ class LocationMonitorService : Service() {
 
     companion object {
         const val ACTION_STOP_MONITORING = "dev.carloslira.cheguei.action.STOP_MONITORING"
+        const val ACTION_INJECT_MOCK_LOCATION = "dev.carloslira.cheguei.action.INJECT_MOCK_LOCATION"
+        const val EXTRA_LATITUDE = "extra_latitude"
+        const val EXTRA_LONGITUDE = "extra_longitude"
+        const val EXTRA_ACCURACY = "extra_accuracy"
+        const val EXTRA_RESET_VALIDATOR = "extra_reset_validator"
         const val WEAK_SIGNAL_THRESHOLD_MS = 30_000L
         private const val WEAK_SIGNAL_CHECK_INTERVAL_MS = 5_000L
     }
