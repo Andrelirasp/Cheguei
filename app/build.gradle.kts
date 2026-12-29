@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+}
+
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
 }
 
 android {
@@ -16,12 +25,26 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
+        buildConfigField("String", "GITHUB_REPO", "\"Andrelirasp/Cheguei\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            val storeFilePath = keystoreProperties.getProperty("storeFile")?.trim()
+            if (!storeFilePath.isNullOrEmpty()) {
+                storeFile = rootProject.file(storeFilePath)
+            }
+            storePassword = keystoreProperties.getProperty("storePassword")?.trim()
+            keyAlias = keystoreProperties.getProperty("keyAlias")?.trim()
+            keyPassword = keystoreProperties.getProperty("keyPassword")?.trim()
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -84,4 +107,38 @@ dependencies {
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+}
+
+gradle.taskGraph.whenReady {
+    val releaseTaskPattern = Regex("^(assemble|bundle|package).*Release$|^signReleaseBundle$")
+    val hasReleasePackagingTask = allTasks.any { releaseTaskPattern.matches(it.name) }
+    if (!hasReleasePackagingTask) return@whenReady
+
+    val setupHint =
+        "Copy keystore.properties.example to keystore.properties at the repository root and generate " +
+            "~/.android/cheguei-release.jks via:\n" +
+            "  keytool -genkeypair -v -keystore ~/.android/cheguei-release.jks -alias cheguei " +
+            "-keyalg RSA -keysize 2048 -validity 10000"
+
+    if (!keystorePropertiesFile.exists()) {
+        throw GradleException(
+            "Release signing requires keystore.properties at ${keystorePropertiesFile.absolutePath}.\n$setupHint",
+        )
+    }
+
+    val requiredKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    val missingKeys = requiredKeys.filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+    if (missingKeys.isNotEmpty()) {
+        throw GradleException(
+            "keystore.properties is missing required non-blank keys: ${missingKeys.joinToString(", ")}.\n$setupHint",
+        )
+    }
+
+    val storeFilePath = keystoreProperties.getProperty("storeFile").trim()
+    val resolvedStoreFile = rootProject.file(storeFilePath)
+    if (!resolvedStoreFile.exists()) {
+        throw GradleException(
+            "Release keystore storeFile does not exist at ${resolvedStoreFile.absolutePath}.\n$setupHint",
+        )
+    }
 }

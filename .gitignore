@@ -8,3 +8,9 @@ local.properties
 .cxx/
 captures/
 .DS_Store
+
+# Release signing secrets & local release artifacts
+keystore.properties
+*.jks
+*.keystore
+dist/
