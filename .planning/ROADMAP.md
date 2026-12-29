@@ -74,7 +74,12 @@ Plans:
   2. Service dynamically scales polling intervals and accuracy via `PollingPolicy` based on distance to the perimeter edge (>5 km, 1–5 km, <1 km).
   3. `TriggerValidator` rejects stale, inaccurate, or impossible-speed fixes and requires 2 consecutive valid hits before confirming arrival or exit.
   4. User is guided through runtime location/notification permissions and sees friendly OEM battery-optimization guidance whenever `PowerManager.isIgnoringBatteryOptimizations()` is `false`.
-**Plans:** TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — Play Services Location dependencies, `AlarmRepository.disableAll()`, `PollingPolicy`, and `TriggerValidator`
+- [ ] 03-02-PLAN.md — `LocationMonitorService`, `LocationServiceController`, persistent notification with *"Parar"*, and Phase 3 trigger bridge
+- [ ] 03-03-PLAN.md — Just-in-Time runtime permissions, ViewModel service sync, and discreet OEM battery banner
 
 ### Phase 4: Lock-Screen Trigger, Audio & Debug Simulator
 **Goal:** Users are reliably woken on locked or silenced devices with gradual alarm audio, sleepy-safe dismissal, and an end-to-end debug route simulator.
