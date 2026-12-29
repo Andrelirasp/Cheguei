@@ -1,9 +1,7 @@
 package dev.carloslira.cheguei.domain.geo
 
-import dev.carloslira.cheguei.ui.editor.AlarmEditorUiState
-import dev.carloslira.cheguei.ui.editor.radiusToStepIndex
-import dev.carloslira.cheguei.ui.editor.stepIndexToRadius
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -68,39 +66,10 @@ class GeoUtilsTest {
     }
 
     @Test
-    fun `createCirclePolygon produces closed 65-point outer ring in lng-lat order`() {
-        val centerLat = -23.5505
-        val centerLng = -46.6333
-        val polygon = GeoUtils.createCirclePolygon(centerLat, centerLng, 500)
-
-        val outerRing = polygon.coordinates().first()
-        assertEquals(65, outerRing.size)
-        assertEquals(outerRing.first(), outerRing.last())
-
-        val firstPoint = outerRing.first()
-        assertTrue("Expected longitude near $centerLng, got ${firstPoint.longitude()}", abs(firstPoint.longitude() - centerLng) < 0.02)
-        assertTrue("Expected latitude near $centerLat, got ${firstPoint.latitude()}", abs(firstPoint.latitude() - centerLat) < 0.02)
-    }
-
-    @Test
-    fun `stepIndexToRadius and radiusToStepIndex round-trip D-03 steps`() {
-        // 0..16 -> 200..1000 in 50m steps
-        for (step in 0..16) {
-            val expectedMeters = 200 + step * 50
-            val meters = stepIndexToRadius(step.toFloat())
-            assertEquals(expectedMeters, meters)
-            assertEquals(step.toFloat(), radiusToStepIndex(meters), 0.001f)
-        }
-
-        // 16..56 -> 1000..5000 in 100m steps
-        for (step in 16..AlarmEditorUiState.MAX_SLIDER_STEP) {
-            val expectedMeters = 1000 + (step - 16) * 100
-            val meters = stepIndexToRadius(step.toFloat())
-            assertEquals(expectedMeters, meters)
-            assertEquals(step.toFloat(), radiusToStepIndex(meters), 0.001f)
-        }
-
-        assertEquals(200, stepIndexToRadius(-5f))
-        assertEquals(5000, stepIndexToRadius(100f))
+    fun `isValidCoordinate accepts valid bounds and rejects NaN or out-of-range values`() {
+        assertTrue(GeoUtils.isValidCoordinate(-23.5505, -46.6333))
+        assertFalse(GeoUtils.isValidCoordinate(Double.NaN, -46.6333))
+        assertFalse(GeoUtils.isValidCoordinate(91.0, 0.0))
+        assertFalse(GeoUtils.isValidCoordinate(0.0, 181.0))
     }
 }

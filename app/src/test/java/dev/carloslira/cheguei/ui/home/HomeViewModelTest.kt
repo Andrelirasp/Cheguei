@@ -3,11 +3,13 @@ package dev.carloslira.cheguei.ui.home
 import app.cash.turbine.test
 import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
+import dev.carloslira.cheguei.domain.geo.formatDistance
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.service.MonitorStateHolder
+import dev.carloslira.cheguei.ui.editor.EditorTarget
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

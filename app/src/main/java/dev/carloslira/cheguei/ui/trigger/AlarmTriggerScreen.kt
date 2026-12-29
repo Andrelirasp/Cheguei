@@ -42,9 +42,7 @@ fun AlarmTriggerScreen(
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(enabled = true) {
-        // Locked: require full SlideToDismiss gesture per D-03.
-    }
+    BackHandler(enabled = true) {}
 
     val primaryColor = MaterialTheme.colorScheme.primary
     val infiniteTransition = rememberInfiniteTransition(label = "triggerRadarPulse")

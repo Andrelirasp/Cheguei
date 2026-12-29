@@ -52,6 +52,7 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 
 private const val OPENFREEMAP_DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
 private const val RADIUS_SOURCE_ID = "radius-source"
@@ -146,7 +147,7 @@ fun MapLibreEditorView(
 
             val cyanArgb = CalmCyanPrimary.toArgb()
             val pinStrokeArgb = NightBackground.toArgb()
-            val initialPolygon = GeoUtils.createCirclePolygon(initialLat, initialLng, initialRadius)
+            val initialPolygon = createCirclePolygon(initialLat, initialLng, initialRadius)
             val initialPin = Point.fromLngLat(initialLng, initialLat)
 
             val styleBuilder = Style.Builder()
@@ -195,7 +196,7 @@ fun MapLibreEditorView(
     LaunchedEffect(latitude, longitude, radiusMeters, activeStyle, mapLibreMap) {
         val style = activeStyle
         if (style != null && style.isFullyLoaded) {
-            val polygon = GeoUtils.createCirclePolygon(latitude, longitude, radiusMeters)
+            val polygon = createCirclePolygon(latitude, longitude, radiusMeters)
             style.getSourceAs<GeoJsonSource>(RADIUS_SOURCE_ID)?.setGeoJson(polygon)
             style.getSourceAs<GeoJsonSource>(PIN_SOURCE_ID)
                 ?.setGeoJson(Point.fromLngLat(longitude, latitude))
@@ -246,6 +247,16 @@ fun MapLibreEditorView(
             }
         }
     }
+}
+
+private fun createCirclePolygon(
+    centerLat: Double,
+    centerLng: Double,
+    radiusMeters: Int,
+): Polygon {
+    val points = GeoUtils.createCircleCoordinates(centerLat, centerLng, radiusMeters)
+        .map { (lng, lat) -> Point.fromLngLat(lng, lat) }
+    return Polygon.fromLngLats(listOf(points))
 }
 
 private fun zoomForRadius(radiusMeters: Int): Double = when {

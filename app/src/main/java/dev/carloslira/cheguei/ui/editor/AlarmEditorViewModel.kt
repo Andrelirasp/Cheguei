@@ -16,7 +16,6 @@ import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import dev.carloslira.cheguei.service.LocationServiceController
-import dev.carloslira.cheguei.ui.home.EditorTarget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

@@ -1,7 +1,5 @@
 package dev.carloslira.cheguei.domain.geo
 
-import org.maplibre.geojson.Point
-import org.maplibre.geojson.Polygon
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -65,14 +63,8 @@ object GeoUtils {
         return ring
     }
 
-    fun createCirclePolygon(
-        centerLat: Double,
-        centerLng: Double,
-        radiusMeters: Int,
-        vertices: Int = DEFAULT_VERTICES,
-    ): Polygon {
-        val points = createCircleCoordinates(centerLat, centerLng, radiusMeters, vertices)
-            .map { (lng, lat) -> Point.fromLngLat(lng, lat) }
-        return Polygon.fromLngLats(listOf(points))
+    fun isValidCoordinate(latitude: Double, longitude: Double): Boolean {
+        if (!latitude.isFinite() || !longitude.isFinite()) return false
+        return latitude in -90.0..90.0 && longitude in -180.0..180.0
     }
 }

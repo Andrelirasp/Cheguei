@@ -208,7 +208,6 @@ class AlarmAudioController internal constructor(
                     ringtone = candidate
                     return true
                 } catch (_: Exception) {
-                    // Try next candidate URI
                 }
             }
             return false
@@ -225,7 +224,6 @@ class AlarmAudioController internal constructor(
                     ringtone?.volume = volume
                 }
             } catch (_: Exception) {
-                // Ignore transient OEM/emulator player state errors during fade-in
             }
         }
 
@@ -239,7 +237,6 @@ class AlarmAudioController internal constructor(
                     player.release()
                 }
             } catch (_: Exception) {
-                // Ignore release errors on torn-down players
             } finally {
                 mediaPlayer = null
             }
@@ -247,7 +244,6 @@ class AlarmAudioController internal constructor(
             try {
                 ringtone?.stop()
             } catch (_: Exception) {
-                // Ignore ringtone stop errors
             } finally {
                 ringtone = null
             }
@@ -257,7 +253,6 @@ class AlarmAudioController internal constructor(
                     audioManager?.abandonAudioFocusRequest(request)
                 }
             } catch (_: Exception) {
-                // Ignore audio focus abandon errors
             } finally {
                 focusRequest = null
             }
@@ -300,7 +295,6 @@ class AlarmAudioController internal constructor(
                     targetVibrator.vibrate(effect, audioAttributes)
                 }
             } catch (_: Exception) {
-                // Ignore vibrator hardware errors on unsupported devices/emulators
             }
         }
 
@@ -308,7 +302,6 @@ class AlarmAudioController internal constructor(
             try {
                 vibrator?.cancel()
             } catch (_: Exception) {
-                // Ignore vibrator cancel errors
             }
         }
     }

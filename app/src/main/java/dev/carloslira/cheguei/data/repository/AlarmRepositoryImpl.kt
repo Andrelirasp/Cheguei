@@ -2,6 +2,7 @@ package dev.carloslira.cheguei.data.repository
 
 import dev.carloslira.cheguei.data.local.AlarmDao
 import dev.carloslira.cheguei.data.local.AlarmEntity
+import dev.carloslira.cheguei.domain.model.AlarmConstraints
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,9 +23,9 @@ class AlarmRepositoryImpl @Inject constructor(
         alarmDao.getById(id)?.toDomain()
 
     override suspend fun upsert(alarm: LocationAlarm): Long {
-        val sanitizedLabel = alarm.label.trim().take(MAX_LABEL_LENGTH)
+        val sanitizedLabel = alarm.label.trim().take(AlarmConstraints.MAX_LABEL_LENGTH)
         require(sanitizedLabel.isNotEmpty()) { "Alarm label must not be blank" }
-        val sanitizedAddress = alarm.address.trim().take(MAX_ADDRESS_LENGTH)
+        val sanitizedAddress = alarm.address.trim().take(AlarmConstraints.MAX_ADDRESS_LENGTH)
 
         return alarmDao.upsert(
             alarm.copy(
@@ -44,11 +45,6 @@ class AlarmRepositoryImpl @Inject constructor(
 
     override suspend fun deleteById(id: Long) {
         alarmDao.deleteById(id)
-    }
-
-    companion object {
-        private const val MAX_LABEL_LENGTH = 60
-        private const val MAX_ADDRESS_LENGTH = 200
     }
 }
 

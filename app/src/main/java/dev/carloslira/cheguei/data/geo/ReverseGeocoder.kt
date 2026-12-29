@@ -5,6 +5,7 @@ import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.carloslira.cheguei.domain.model.AlarmConstraints
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -88,12 +89,11 @@ class ReverseGeocoder internal constructor(
             address.getAddressLine(0)?.trim()?.takeIf { it.isNotEmpty() }
         }
 
-        return formatted?.take(MAX_ADDRESS_LENGTH)
+        return formatted?.take(AlarmConstraints.MAX_ADDRESS_LENGTH)
     }
 
     companion object {
         const val GEOCODE_TIMEOUT_MS: Long = 4_000L
-        const val MAX_ADDRESS_LENGTH: Int = 140
 
         private suspend fun platformLookup(
             context: Context,

@@ -14,8 +14,8 @@ import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.carloslira.cheguei.MainActivity
 import dev.carloslira.cheguei.R
+import dev.carloslira.cheguei.domain.geo.formatDistance
 import dev.carloslira.cheguei.domain.model.TriggerMode
-import dev.carloslira.cheguei.ui.home.formatDistance
 import javax.inject.Inject
 import javax.inject.Singleton
 

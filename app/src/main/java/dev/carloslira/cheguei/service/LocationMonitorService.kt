@@ -22,6 +22,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dev.carloslira.cheguei.BuildConfig
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.data.repository.AlarmRepository
+import dev.carloslira.cheguei.domain.geo.GeoUtils
 import dev.carloslira.cheguei.domain.location.LocationFix
 import dev.carloslira.cheguei.domain.location.PollingPolicy
 import dev.carloslira.cheguei.domain.location.PollingTier
@@ -29,7 +30,6 @@ import dev.carloslira.cheguei.domain.location.TriggerValidator
 import dev.carloslira.cheguei.domain.location.ValidationResult
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
-import dev.carloslira.cheguei.ui.debug.MockRouteSimulator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -158,7 +158,7 @@ class LocationMonitorService : Service() {
         if (!BuildConfig.DEBUG) return
         val lat = intent.getDoubleExtra(EXTRA_LATITUDE, Double.NaN)
         val lng = intent.getDoubleExtra(EXTRA_LONGITUDE, Double.NaN)
-        if (!MockRouteSimulator.isValidCoordinate(lat, lng)) return
+        if (!GeoUtils.isValidCoordinate(lat, lng)) return
 
         val accuracy = intent.getFloatExtra(EXTRA_ACCURACY, 12f).coerceAtLeast(1f)
         val resetValidator = intent.getBooleanExtra(EXTRA_RESET_VALIDATOR, false)

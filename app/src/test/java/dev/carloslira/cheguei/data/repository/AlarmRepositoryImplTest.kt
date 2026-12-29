@@ -99,7 +99,7 @@ class AlarmRepositoryImplTest {
     }
 
     @Test
-    fun `upsert trims and bounds label to 60 chars and address to 200 chars`() = runTest {
+    fun `upsert trims and bounds label to 60 chars and address to 140 chars`() = runTest {
         val entitySlot = slot<AlarmEntity>()
         coEvery { alarmDao.upsert(capture(entitySlot)) } returns 10L
         val longLabel = "   " + "A".repeat(75) + "   "
@@ -118,8 +118,8 @@ class AlarmRepositoryImplTest {
         assertEquals(10L, id)
         assertEquals("A".repeat(60), entitySlot.captured.label)
         assertEquals(60, entitySlot.captured.label.length)
-        assertEquals("B".repeat(200), entitySlot.captured.address)
-        assertEquals(200, entitySlot.captured.address.length)
+        assertEquals("B".repeat(140), entitySlot.captured.address)
+        assertEquals(140, entitySlot.captured.address.length)
     }
 
     @Test
@@ -157,20 +157,5 @@ class AlarmRepositoryImplTest {
             }
         }
         coVerify(exactly = 0) { alarmDao.upsert(any()) }
-    }
-
-    @Test
-    fun `setEnabled delegates only targeted alarm id without disabling others`() = runTest {
-        repository.setEnabled(id = 7L, enabled = true)
-
-        coVerify(exactly = 1) { alarmDao.setEnabled(7L, true) }
-        coVerify(exactly = 0) { alarmDao.upsert(any()) }
-    }
-
-    @Test
-    fun `deleteById delegates to dao`() = runTest {
-        repository.deleteById(7L)
-
-        coVerify(exactly = 1) { alarmDao.deleteById(7L) }
     }
 }

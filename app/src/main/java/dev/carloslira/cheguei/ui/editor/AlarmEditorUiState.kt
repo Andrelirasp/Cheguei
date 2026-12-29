@@ -1,8 +1,14 @@
 package dev.carloslira.cheguei.ui.editor
 
 import dev.carloslira.cheguei.data.geo.AddressSearchResult
+import dev.carloslira.cheguei.domain.model.AlarmConstraints
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import kotlin.math.roundToInt
+
+sealed interface EditorTarget {
+    data object Create : EditorTarget
+    data class Edit(val alarmId: Long) : EditorTarget
+}
 
 data class AlarmEditorUiState(
     val alarmId: Long? = null,
@@ -38,9 +44,9 @@ data class AlarmEditorUiState(
         const val DEFAULT_LONGITUDE = -46.6333
         const val MIN_RADIUS_METERS = 200
         const val MAX_RADIUS_METERS = 5000
-        const val DEFAULT_RADIUS_METERS = 500
-        const val MAX_LABEL_LENGTH = 60
-        const val MAX_ADDRESS_LENGTH = 140
+        const val DEFAULT_RADIUS_METERS = AlarmConstraints.DEFAULT_RADIUS_METERS
+        const val MAX_LABEL_LENGTH = AlarmConstraints.MAX_LABEL_LENGTH
+        const val MAX_ADDRESS_LENGTH = AlarmConstraints.MAX_ADDRESS_LENGTH
         const val MAX_SLIDER_STEP = 56
         const val TRANSITION_STEP_INDEX = 16
         const val TRANSITION_RADIUS_METERS = 1000

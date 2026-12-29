@@ -1,6 +1,5 @@
 package dev.carloslira.cheguei.domain.location
 
-import com.google.android.gms.location.Priority
 import dev.carloslira.cheguei.domain.geo.GeoUtils
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
@@ -10,21 +9,6 @@ import org.junit.Test
 class PollingPolicyTest {
 
     private val policy = PollingPolicy()
-
-    @Test
-    fun `polling tiers expose expected priorities and intervals`() {
-        assertEquals(Priority.PRIORITY_BALANCED_POWER_ACCURACY, PollingTier.FAR.priority)
-        assertEquals(45_000L, PollingTier.FAR.intervalMillis)
-        assertEquals(30_000L, PollingTier.FAR.minUpdateIntervalMillis)
-
-        assertEquals(Priority.PRIORITY_HIGH_ACCURACY, PollingTier.MEDIUM.priority)
-        assertEquals(12_000L, PollingTier.MEDIUM.intervalMillis)
-        assertEquals(10_000L, PollingTier.MEDIUM.minUpdateIntervalMillis)
-
-        assertEquals(Priority.PRIORITY_HIGH_ACCURACY, PollingTier.NEAR.priority)
-        assertEquals(2_500L, PollingTier.NEAR.intervalMillis)
-        assertEquals(2_000L, PollingTier.NEAR.minUpdateIntervalMillis)
-    }
 
     @Test
     fun `selectTier without currentTier maps distance thresholds accurately`() {

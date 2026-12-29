@@ -6,7 +6,6 @@ import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import dev.carloslira.cheguei.service.LocationServiceController
-import dev.carloslira.cheguei.ui.home.EditorTarget
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -18,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -169,17 +169,28 @@ class AlarmEditorViewModelTest {
     @Test
     fun `onCoordinateSelected cancels stale in-flight geocode job on rapid taps`() = runTest {
         val firstLookup = CompletableDeferred<String?>()
-        coEvery { reverseGeocoder.reverseGeocode(-23.5000, -46.6000) } coAnswers { firstLookup.await() }
+        var firstCancelled = false
+        coEvery { reverseGeocoder.reverseGeocode(-23.5000, -46.6000) } coAnswers {
+            try {
+                firstLookup.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                firstCancelled = true
+                throw e
+            }
+        }
         coEvery { reverseGeocoder.reverseGeocode(-23.5100, -46.6100) } returns "Segunda Rua"
 
         val viewModel = createViewModel()
         viewModel.onCoordinateSelected(-23.5000, -46.6000)
+        runCurrent()
         viewModel.onCoordinateSelected(-23.5100, -46.6100)
         advanceUntilIdle()
+        firstLookup.complete("Primeira Rua")
+        advanceUntilIdle()
 
+        assertTrue(firstCancelled)
         assertEquals("Segunda Rua", viewModel.uiState.value.address)
         assertEquals(-23.5100, viewModel.uiState.value.latitude, 0.0001)
-        assertTrue(firstLookup.isActive)
     }
 
     @Test
@@ -360,5 +371,25 @@ class AlarmEditorViewModelTest {
         assertEquals("Praça da Sé — Sé", state.address)
         assertTrue(state.searchResults.isEmpty())
         assertEquals("", state.searchQuery)
+    }
+
+    @Test
+    fun `stepIndexToRadius and radiusToStepIndex round-trip stepped slider values`() {
+        for (step in 0..16) {
+            val expectedMeters = 200 + step * 50
+            val meters = stepIndexToRadius(step.toFloat())
+            assertEquals(expectedMeters, meters)
+            assertEquals(step.toFloat(), radiusToStepIndex(meters), 0.001f)
+        }
+
+        for (step in 16..AlarmEditorUiState.MAX_SLIDER_STEP) {
+            val expectedMeters = 1000 + (step - 16) * 100
+            val meters = stepIndexToRadius(step.toFloat())
+            assertEquals(expectedMeters, meters)
+            assertEquals(step.toFloat(), radiusToStepIndex(meters), 0.001f)
+        }
+
+        assertEquals(200, stepIndexToRadius(-5f))
+        assertEquals(5000, stepIndexToRadius(100f))
     }
 }

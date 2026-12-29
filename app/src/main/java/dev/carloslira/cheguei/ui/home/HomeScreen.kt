@@ -1,10 +1,8 @@
 package dev.carloslira.cheguei.ui.home
 
-import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -76,10 +74,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carloslira.cheguei.BuildConfig
 import dev.carloslira.cheguei.R
+import dev.carloslira.cheguei.domain.geo.formatDistance
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.service.MonitoringNotificationHelper
 import dev.carloslira.cheguei.ui.debug.DebugSimulatorSheet
 import dev.carloslira.cheguei.ui.editor.AlarmEditorSheet
+import dev.carloslira.cheguei.ui.permissions.MonitoringPermissionRationaleDialog
+import dev.carloslira.cheguei.ui.permissions.areMonitoringPermissionsGranted
+import dev.carloslira.cheguei.ui.permissions.hasMonitoringPermissions
+import dev.carloslira.cheguei.ui.permissions.requiredMonitoringPermissions
 import dev.carloslira.cheguei.ui.trigger.AlarmTriggerActivity
 
 @Composable
@@ -400,62 +403,6 @@ private fun BatteryOptimizationBanner(
             }
         }
     }
-}
-
-@Composable
-internal fun MonitoringPermissionRationaleDialog(
-    onContinue: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = {
-            Text(
-                text = stringResource(R.string.permission_rationale_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.permission_rationale_body),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.permission_rationale_dismiss))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onContinue) {
-                Text(text = stringResource(R.string.permission_rationale_continue))
-            }
-        },
-    )
-}
-
-internal fun requiredMonitoringPermissions(): Array<String> =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.POST_NOTIFICATIONS,
-        )
-    } else {
-        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-    }
-
-internal fun hasMonitoringPermissions(context: Context): Boolean =
-    requiredMonitoringPermissions().all { permission ->
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-    }
-
-internal fun areMonitoringPermissionsGranted(
-    context: Context,
-    grants: Map<String, Boolean>,
-): Boolean = requiredMonitoringPermissions().all { permission ->
-    grants[permission] == true ||
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 }
 
 private fun openBatteryOptimizationSettings(context: Context) {
