@@ -60,11 +60,15 @@ class LocationMonitorService : Service() {
     @Inject
     lateinit var notificationHelper: MonitoringNotificationHelper
 
+    @Inject
+    lateinit var alarmAudioController: AlarmAudioController
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
 
     private var activeAlarms: List<LocationAlarm> = emptyList()
+    private val triggeredAlarmIds = mutableSetOf<Long>()
     private var currentPollingTier: PollingTier? = null
     private var lastValidFixElapsedMs: Long = 0L
     private var lastLocation: Location? = null
@@ -91,6 +95,8 @@ class LocationMonitorService : Service() {
         if (intent?.action == ACTION_STOP_MONITORING) {
             isStopping = true
             stopLocationUpdates()
+            alarmAudioController.stop()
+            triggeredAlarmIds.clear()
             serviceScope.launch {
                 alarmRepository.disableAll()
                 triggerValidator.reset()
@@ -144,6 +150,8 @@ class LocationMonitorService : Service() {
 
     override fun onDestroy() {
         stopLocationUpdates()
+        alarmAudioController.stop()
+        triggeredAlarmIds.clear()
         notificationHelper.resetMonitoringNotificationCache()
         serviceScope.cancel()
         super.onDestroy()
@@ -154,9 +162,12 @@ class LocationMonitorService : Service() {
         observationJob = serviceScope.launch {
             alarmRepository.observeAlarms().collect { alarms ->
                 val enabledAlarms = alarms.filter { it.isEnabled }
+                val enabledIds = enabledAlarms.map { it.id }.toSet()
+                triggeredAlarmIds.retainAll(enabledIds)
                 if (enabledAlarms.isEmpty()) {
                     isStopping = true
                     activeAlarms = emptyList()
+                    triggeredAlarmIds.clear()
                     stopLocationUpdates()
                     triggerValidator.reset()
                     if (monitorStateHolder.state.value !is MonitorState.Triggered) {
@@ -216,8 +227,8 @@ class LocationMonitorService : Service() {
     }
 
     private fun handleLocation(location: Location) {
-        val alarms = activeAlarms
-        if (alarms.isEmpty()) return
+        val pendingAlarms = activeAlarms.filter { !triggeredAlarmIds.contains(it.id) }
+        if (pendingAlarms.isEmpty()) return
 
         val fix = LocationFix(
             latitude = location.latitude,
@@ -227,7 +238,7 @@ class LocationMonitorService : Service() {
             elapsedRealtimeNanos = location.elapsedRealtimeNanos,
         )
 
-        val validationResult = triggerValidator.evaluate(fix, alarms)
+        val validationResult = triggerValidator.evaluate(fix, pendingAlarms)
         if (validationResult !is ValidationResult.Valid) {
             return
         }
@@ -237,28 +248,33 @@ class LocationMonitorService : Service() {
 
         if (validationResult.triggeredAlarms.isNotEmpty()) {
             val firstTriggered = validationResult.triggeredAlarms.first()
-            serviceScope.launch {
-                monitorStateHolder.update(
-                    MonitorState.Triggered(
-                        alarmId = firstTriggered.id,
-                        label = firstTriggered.label,
-                    ),
-                )
-                notificationHelper.showArrivalPreviewNotification(
+            validationResult.triggeredAlarms.forEach { triggeredAlarmIds.add(it.id) }
+            alarmAudioController.start(
+                gradualVolume = firstTriggered.gradualVolume,
+                vibrationEnabled = firstTriggered.vibrationEnabled,
+            )
+            monitorStateHolder.update(
+                MonitorState.Triggered(
                     alarmId = firstTriggered.id,
                     label = firstTriggered.label,
-                )
-                validationResult.triggeredAlarms.forEach { alarm ->
-                    alarmRepository.setEnabled(alarm.id, false)
-                }
-            }
+                    triggerMode = firstTriggered.triggerMode,
+                ),
+            )
+            notificationHelper.showArrivalAlarmNotification(
+                alarmId = firstTriggered.id,
+                label = firstTriggered.label,
+                triggerMode = firstTriggered.triggerMode,
+            )
             return
         }
 
-        updateMonitoringFromCurrentLocation(alarms)
+        updateMonitoringFromCurrentLocation(pendingAlarms)
     }
 
     private fun updateMonitoringFromCurrentLocation(alarms: List<LocationAlarm>) {
+        if (monitorStateHolder.state.value is MonitorState.Triggered) {
+            return
+        }
         val location = lastLocation
         if (location == null) {
             val first = alarms.first()

@@ -152,11 +152,6 @@ class MonitoringNotificationHelper @Inject constructor(
         manager.notify(notificationIdForArrival(alarmId), notification)
     }
 
-    @Deprecated("Use showArrivalAlarmNotification", ReplaceWith("showArrivalAlarmNotification(alarmId, label, TriggerMode.ENTER)"))
-    fun showArrivalPreviewNotification(alarmId: Long, label: String) {
-        showArrivalAlarmNotification(alarmId = alarmId, label = label, triggerMode = TriggerMode.ENTER)
-    }
-
     fun cancelArrivalNotification(alarmId: Long) {
         notificationManager?.cancel(notificationIdForArrival(alarmId))
     }
