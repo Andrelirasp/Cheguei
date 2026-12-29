@@ -1,7 +1,7 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": null,
+  "milestone": "v1.0",
   "phases": [
     {
       "number": "1",
@@ -22,6 +22,11 @@
       "number": "4",
       "name": "Lock-Screen Trigger, Audio & Debug Simulator",
       "status": "complete"
+    },
+    {
+      "number": "4.1",
+      "name": "Address tech debt: audit & nyquist",
+      "status": "complete"
     }
   ],
   "next": {
@@ -29,5 +34,5 @@
     "label": "Start a new milestone",
     "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-29T20:00:09.317Z"
+  "updated_at": "2026-12-29T20:24:46.717Z"
 }
