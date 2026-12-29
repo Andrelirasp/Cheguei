@@ -15,7 +15,9 @@ import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
 import dev.carloslira.cheguei.service.LocationServiceController
+import dev.carloslira.cheguei.service.ScheduleAlarmManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.ZonedDateTime
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,6 +35,9 @@ class AlarmEditorViewModel internal constructor(
     private val preferencesDataStore: PreferencesDataStore,
     private val reverseGeocoder: ReverseGeocoder,
     private val locationServiceController: LocationServiceController,
+    private val scheduleAlarmManager: ScheduleAlarmManager,
+    private val scheduleWindowCalculator: ScheduleWindowCalculator,
+    private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
     private val hasLocationPermissionProvider: () -> Boolean,
     private val lastKnownLocationProvider: () -> Pair<Double, Double>?,
 ) : ViewModel() {
@@ -42,12 +48,17 @@ class AlarmEditorViewModel internal constructor(
         preferencesDataStore: PreferencesDataStore,
         reverseGeocoder: ReverseGeocoder,
         locationServiceController: LocationServiceController,
+        scheduleAlarmManager: ScheduleAlarmManager,
+        scheduleWindowCalculator: ScheduleWindowCalculator,
         @ApplicationContext context: Context,
     ) : this(
         alarmRepository = alarmRepository,
         preferencesDataStore = preferencesDataStore,
         reverseGeocoder = reverseGeocoder,
         locationServiceController = locationServiceController,
+        scheduleAlarmManager = scheduleAlarmManager,
+        scheduleWindowCalculator = scheduleWindowCalculator,
+        clock = { ZonedDateTime.now() },
         hasLocationPermissionProvider = {
             ContextCompat.checkSelfPermission(
                 context,
@@ -244,6 +255,65 @@ class AlarmEditorViewModel internal constructor(
         }
     }
 
+    fun onScheduleEnabledChanged(enabled: Boolean) {
+        _uiState.update { state ->
+            val shouldInitTimes = enabled &&
+                state.scheduleStartMinutes == 0 &&
+                state.scheduleEndMinutes == 0
+            state.copy(
+                scheduleEnabled = enabled,
+                scheduleStartMinutes = if (shouldInitTimes) {
+                    AlarmEditorUiState.DEFAULT_SCHEDULE_START_MINUTES
+                } else {
+                    state.scheduleStartMinutes
+                },
+                scheduleEndMinutes = if (shouldInitTimes) {
+                    AlarmEditorUiState.DEFAULT_SCHEDULE_END_MINUTES
+                } else {
+                    state.scheduleEndMinutes
+                },
+                scheduleDaysError = false,
+                scheduleTimeError = false,
+            )
+        }
+    }
+
+    fun onScheduleDayToggled(dayBit: Int) {
+        _uiState.update {
+            it.copy(
+                scheduleDaysMask = it.scheduleDaysMask xor dayBit,
+                scheduleDaysError = false,
+            )
+        }
+    }
+
+    fun onSchedulePresetSelected(mask: Int) {
+        _uiState.update {
+            it.copy(
+                scheduleDaysMask = mask,
+                scheduleDaysError = false,
+            )
+        }
+    }
+
+    fun onScheduleStartMinutesChanged(minutes: Int) {
+        _uiState.update {
+            it.copy(
+                scheduleStartMinutes = minutes.coerceIn(0, 1439),
+                scheduleTimeError = false,
+            )
+        }
+    }
+
+    fun onScheduleEndMinutesChanged(minutes: Int) {
+        _uiState.update {
+            it.copy(
+                scheduleEndMinutes = minutes.coerceIn(0, 1439),
+                scheduleTimeError = false,
+            )
+        }
+    }
+
     fun onSaveClick(
         permissionsGranted: Boolean = true,
         onSaved: () -> Unit,
@@ -257,10 +327,32 @@ class AlarmEditorViewModel internal constructor(
             return
         }
 
+        if (current.scheduleEnabled) {
+            if (current.scheduleDaysMask == 0) {
+                _uiState.update { it.copy(scheduleDaysError = true) }
+                return
+            }
+            if (current.scheduleStartMinutes == current.scheduleEndMinutes) {
+                _uiState.update { it.copy(scheduleTimeError = true) }
+                return
+            }
+        }
+
         val sanitizedAddress = current.address.trim().take(AlarmEditorUiState.MAX_ADDRESS_LENGTH)
         val isNewAlarm = current.alarmId == null
-        val targetEnabled = if (isNewAlarm) true else current.isEnabled
+        val (targetEnabled, targetArmedBySchedule) = if (current.scheduleEnabled) {
+            val inside = scheduleWindowCalculator.isInsideWindow(
+                daysMask = current.scheduleDaysMask,
+                startMinutes = current.scheduleStartMinutes,
+                endMinutes = current.scheduleEndMinutes,
+                now = clock(),
+            )
+            inside to inside
+        } else {
+            (if (isNewAlarm) true else current.isEnabled) to false
+        }
         val finalEnabled = if (permissionsGranted) targetEnabled else false
+        val finalArmedBySchedule = if (permissionsGranted) targetArmedBySchedule else false
         val alarm = LocationAlarm(
             id = current.alarmId ?: 0L,
             label = sanitizedLabel,
@@ -280,17 +372,19 @@ class AlarmEditorViewModel internal constructor(
             scheduleDaysMask = current.scheduleDaysMask,
             scheduleStartMinutes = current.scheduleStartMinutes,
             scheduleEndMinutes = current.scheduleEndMinutes,
-            armedBySchedule = current.armedBySchedule,
+            armedBySchedule = finalArmedBySchedule,
             createdAt = current.createdAt ?: System.currentTimeMillis(),
         )
 
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                alarmRepository.upsert(alarm)
+                val savedId = alarmRepository.upsert(alarm)
+                val savedAlarm = alarm.copy(id = if (alarm.id == 0L) savedId else alarm.id)
+                scheduleAlarmManager.scheduleForAlarm(savedAlarm)
                 val hasActiveAlarms = finalEnabled ||
                     alarmRepository.observeAlarms().firstOrNull().orEmpty()
-                        .any { it.id != current.alarmId && it.isEnabled }
+                        .any { it.id != savedAlarm.id && it.isEnabled }
                 locationServiceController.syncMonitoring(hasActiveAlarms)
                 onSaved()
             } finally {
@@ -322,6 +416,10 @@ class AlarmEditorViewModel internal constructor(
         viewModelScope.launch {
             try {
                 alarmRepository.deleteById(alarmId)
+                scheduleAlarmManager.cancelForAlarm(alarmId)
+                val hasActiveAlarms = alarmRepository.observeAlarms().firstOrNull().orEmpty()
+                    .any { it.id != alarmId && it.isEnabled }
+                locationServiceController.syncMonitoring(hasActiveAlarms)
                 onDeleted()
             } finally {
                 _uiState.update { it.copy(isDeleting = false) }

@@ -37,6 +37,8 @@ data class AlarmEditorUiState(
     val isDeleting: Boolean = false,
     val showDeleteConfirmation: Boolean = false,
     val labelError: Boolean = false,
+    val scheduleDaysError: Boolean = false,
+    val scheduleTimeError: Boolean = false,
     val hasLocationPermission: Boolean = false,
 ) {
     val isEditing: Boolean
@@ -56,6 +58,8 @@ data class AlarmEditorUiState(
         const val MAX_SLIDER_STEP = 56
         const val TRANSITION_STEP_INDEX = 16
         const val TRANSITION_RADIUS_METERS = 1000
+        const val DEFAULT_SCHEDULE_START_MINUTES = 7 * 60
+        const val DEFAULT_SCHEDULE_END_MINUTES = 9 * 60
     }
 }
 

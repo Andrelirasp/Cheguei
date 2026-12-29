@@ -5,7 +5,10 @@ import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.domain.schedule.ScheduleDays
+import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
 import dev.carloslira.cheguei.service.LocationServiceController
+import dev.carloslira.cheguei.service.ScheduleAlarmManager
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -28,6 +31,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlarmEditorViewModelTest {
@@ -37,6 +42,8 @@ class AlarmEditorViewModelTest {
     private lateinit var preferencesDataStore: PreferencesDataStore
     private lateinit var reverseGeocoder: ReverseGeocoder
     private lateinit var locationServiceController: LocationServiceController
+    private lateinit var scheduleAlarmManager: ScheduleAlarmManager
+    private lateinit var scheduleWindowCalculator: ScheduleWindowCalculator
 
     @Before
     fun setup() {
@@ -45,6 +52,8 @@ class AlarmEditorViewModelTest {
         preferencesDataStore = mockk(relaxed = true)
         reverseGeocoder = mockk(relaxed = true)
         locationServiceController = mockk(relaxed = true)
+        scheduleAlarmManager = mockk(relaxed = true)
+        scheduleWindowCalculator = ScheduleWindowCalculator()
 
         every { preferencesDataStore.defaultRadiusMeters } returns flowOf(500)
         every { preferencesDataStore.gradualVolumeDefault } returns flowOf(true)
@@ -62,12 +71,18 @@ class AlarmEditorViewModelTest {
     private fun createViewModel(
         hasPermission: Boolean = false,
         lastKnownLocation: Pair<Double, Double>? = null,
+        clock: () -> ZonedDateTime = {
+            ZonedDateTime.of(2026, 12, 29, 8, 0, 0, 0, ZoneId.of("America/Sao_Paulo"))
+        },
     ): AlarmEditorViewModel {
         return AlarmEditorViewModel(
             alarmRepository = alarmRepository,
             preferencesDataStore = preferencesDataStore,
             reverseGeocoder = reverseGeocoder,
             locationServiceController = locationServiceController,
+            scheduleAlarmManager = scheduleAlarmManager,
+            scheduleWindowCalculator = scheduleWindowCalculator,
+            clock = clock,
             hasLocationPermissionProvider = { hasPermission },
             lastKnownLocationProvider = { lastKnownLocation },
         )
@@ -349,6 +364,8 @@ class AlarmEditorViewModelTest {
             preferencesDataStore = preferencesDataStore,
             reverseGeocoder = geocoder,
             locationServiceController = locationServiceController,
+            scheduleAlarmManager = scheduleAlarmManager,
+            scheduleWindowCalculator = scheduleWindowCalculator,
             hasLocationPermissionProvider = { false },
             lastKnownLocationProvider = { null },
         )
@@ -459,5 +476,169 @@ class AlarmEditorViewModelTest {
                 },
             )
         }
+    }
+
+    @Test
+    fun `onScheduleEnabledChanged initializes 07_00 to 09_00 defaults when start and end are 0`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        viewModel.onScheduleEnabledChanged(true)
+
+        val state = viewModel.uiState.value
+        assertTrue(state.scheduleEnabled)
+        assertEquals(420, state.scheduleStartMinutes)
+        assertEquals(540, state.scheduleEndMinutes)
+        assertFalse(state.scheduleDaysError)
+        assertFalse(state.scheduleTimeError)
+    }
+
+    @Test
+    fun `onSaveClick sets scheduleDaysError when scheduleEnabled is true and no days are selected`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        viewModel.onLabelChanged("Trabalho")
+        viewModel.onScheduleEnabledChanged(true)
+
+        var saved = false
+        viewModel.onSaveClick { saved = true }
+        advanceUntilIdle()
+
+        assertFalse(saved)
+        assertTrue(viewModel.uiState.value.scheduleDaysError)
+        coVerify(exactly = 0) { alarmRepository.upsert(any()) }
+    }
+
+    @Test
+    fun `onSaveClick sets scheduleTimeError when scheduleStartMinutes equals scheduleEndMinutes`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        viewModel.onLabelChanged("Trabalho")
+        viewModel.onScheduleEnabledChanged(true)
+        viewModel.onSchedulePresetSelected(ScheduleDays.WEEKDAYS_MASK)
+        viewModel.onScheduleStartMinutesChanged(480)
+        viewModel.onScheduleEndMinutesChanged(480)
+
+        var saved = false
+        viewModel.onSaveClick { saved = true }
+        advanceUntilIdle()
+
+        assertFalse(saved)
+        assertTrue(viewModel.uiState.value.scheduleTimeError)
+        coVerify(exactly = 0) { alarmRepository.upsert(any()) }
+    }
+
+    @Test
+    fun `onSaveClick inside schedule window arms immediately, starts monitoring, and schedules with persisted ID`() = runTest {
+        coEvery { alarmRepository.upsert(any()) } returns 42L
+        val tuesday0800 = ZonedDateTime.of(2026, 12, 29, 8, 0, 0, 0, ZoneId.of("America/Sao_Paulo"))
+        val viewModel = createViewModel(clock = { tuesday0800 })
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        viewModel.onLabelChanged("Trabalho")
+        viewModel.onScheduleEnabledChanged(true)
+        viewModel.onSchedulePresetSelected(ScheduleDays.WEEKDAYS_MASK)
+
+        var saved = false
+        viewModel.onSaveClick(permissionsGranted = true) { saved = true }
+        advanceUntilIdle()
+
+        assertTrue(saved)
+        coVerify(exactly = 1) {
+            alarmRepository.upsert(
+                match {
+                    it.scheduleEnabled &&
+                        it.isEnabled &&
+                        it.armedBySchedule
+                },
+            )
+        }
+        verify(exactly = 1) {
+            scheduleAlarmManager.scheduleForAlarm(
+                match {
+                    it.id == 42L &&
+                        it.scheduleEnabled &&
+                        it.isEnabled &&
+                        it.armedBySchedule
+                },
+            )
+        }
+        verify(exactly = 1) { locationServiceController.syncMonitoring(true) }
+    }
+
+    @Test
+    fun `onSaveClick outside schedule window saves disarmed and schedules transition`() = runTest {
+        coEvery { alarmRepository.upsert(any()) } returns 55L
+        every { alarmRepository.observeAlarms() } returns flowOf(emptyList())
+        val tuesday1200 = ZonedDateTime.of(2026, 12, 29, 12, 0, 0, 0, ZoneId.of("America/Sao_Paulo"))
+        val viewModel = createViewModel(clock = { tuesday1200 })
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+
+        viewModel.onLabelChanged("Trabalho")
+        viewModel.onScheduleEnabledChanged(true)
+        viewModel.onSchedulePresetSelected(ScheduleDays.WEEKDAYS_MASK)
+
+        var saved = false
+        viewModel.onSaveClick(permissionsGranted = true) { saved = true }
+        advanceUntilIdle()
+
+        assertTrue(saved)
+        coVerify(exactly = 1) {
+            alarmRepository.upsert(
+                match {
+                    it.scheduleEnabled &&
+                        !it.isEnabled &&
+                        !it.armedBySchedule
+                },
+            )
+        }
+        verify(exactly = 1) {
+            scheduleAlarmManager.scheduleForAlarm(
+                match {
+                    it.id == 55L &&
+                        it.scheduleEnabled &&
+                        !it.isEnabled &&
+                        !it.armedBySchedule
+                },
+            )
+        }
+        verify(exactly = 1) { locationServiceController.syncMonitoring(false) }
+    }
+
+    @Test
+    fun `onDeleteConfirm cancels scheduled alarm via ScheduleAlarmManager`() = runTest {
+        val existing = LocationAlarm(
+            id = 21L,
+            label = "Faculdade",
+            address = "Rua B",
+            latitude = -23.55,
+            longitude = -46.63,
+            radiusMeters = 400,
+            scheduleEnabled = true,
+            scheduleDaysMask = ScheduleDays.WEEKDAYS_MASK,
+            scheduleStartMinutes = 420,
+            scheduleEndMinutes = 540,
+        )
+        coEvery { alarmRepository.getById(21L) } returns existing
+        every { alarmRepository.observeAlarms() } returns flowOf(emptyList())
+
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Edit(21L))
+        advanceUntilIdle()
+
+        var deleted = false
+        viewModel.onDeleteConfirm { deleted = true }
+        advanceUntilIdle()
+
+        assertTrue(deleted)
+        coVerify(exactly = 1) { alarmRepository.deleteById(21L) }
+        verify(exactly = 1) { scheduleAlarmManager.cancelForAlarm(21L) }
     }
 }
