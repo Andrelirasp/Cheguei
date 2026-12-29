@@ -12,16 +12,17 @@
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ **FOUND-01..03 (Foundation & Persistence):** AGP 9.1.1, Kotlin 2.2.10, KSP 2.3.16, Jetpack Compose Material 3 Dark Mode, Hilt 2.61, Room (`location_alarms`), DataStore Preferences, and `MonitorStateHolder` (`StateFlow<MonitorState>`) — v1.0
+- ✓ **HOME-01..04 (Home Screen):** Active-first alarm list with inline `AlarmStatusDot` (`3c365d6`), `+` FAB, edit-on-tap, and >30s weak-GPS warning — v1.0
+- ✓ **EDIT-01..05 (Modal Map Editor):** Single `ModalBottomSheet` with MapLibre `13.7.1` (`textureMode(true)`), OpenFreeMap Dark style, tap-to-pin + native `Geocoder` reverse & text search (`4cb4575`), 64-vertex spherical GeoJSON polygon slider (200m–5000m), `ENTER`/`EXIT` chips, gradual audio & vibration toggles, and confirmed delete — v1.0
+- ✓ **LOC-01..05 (Adaptive Background Location Engine):** `LocationMonitorService` (`foregroundServiceType="location"`, `START_STICKY`), `FusedLocationProviderClient`, distance-adaptive `PollingPolicy`, 2-hit `TriggerValidator`, persistent notification with *"Parar monitoramento"*, Just-in-Time permissions, and OEM battery guidance — v1.0
+- ✓ **TRIG-01..05 (Lock-Screen Trigger, Audio & Debug Simulator):** `AlarmTriggerActivity` via `FullScreenIntent`, `SlideToDismiss` (>= 85%), `AlarmAudioController` (`USAGE_ALARM` 6s fade-in + `Ringtone` fallback + `VibratorManager`), Room/Service cleanup on dismiss, and `BuildConfig.DEBUG` `MockRouteSimulator` — v1.0
 
 ### Active
 
-- [ ] **Foundation & Persistence:** Android project setup with Kotlin, Jetpack Compose, Material 3 Dark Mode, Room (`AlarmEntity`, `AlarmDao`, `AlarmRepository`), DataStore Preferences, and Hilt dependency injection.
-- [ ] **Home Screen:** Clean state-driven Home displaying an active monitoring highlight card (radar pulse animation, destination label, real-time remaining distance), clickable list of saved location alarms (with toggle and edit), and a single `+` FAB.
-- [ ] **Modal Map Editor:** `ModalBottomSheet` over Home with embedded MapLibre (`MapView` via `AndroidView` + `LifecycleEventObserver`), touch conflict prevention (`requestDisallowInterceptTouchEvent`), tap-to-place pin, dynamic 64-vertex spherical GeoJSON polygon for real-meter radius visualization, distance slider (e.g., 200m–5000m), `Ao chegar` / `Ao sair` (`ENTER`/`EXIT`) selector, gradual sound & vibration switches, and native `Geocoder` reverse geocoding.
-- [ ] **Adaptive Background Location Engine:** `LocationMonitorService` (`foregroundServiceType="location"`) using `FusedLocationProviderClient` with adaptive `PollingPolicy` (>5 km: `BALANCED_POWER_ACCURACY` 30–60s; 1–5 km: `HIGH_ACCURACY` 10–15s; <1 km: `HIGH_ACCURACY` 2–3s), `TriggerValidator` (accuracy filter `<= 100f` and `<= radiusMeters / 2`, plus 2 consecutive hits), `MonitorStateHolder` (`StateFlow<MonitorState>`), and reassuring persistent notification.
-- [ ] **Lock-Screen Alarm & Audio:** Dedicated `AlarmTriggerActivity` (`setShowWhenLocked`, `setTurnScreenOn`, `FLAG_KEEP_SCREEN_ON`) triggered via `IMPORTANCE_HIGH` notification with `setFullScreenIntent`, animated pulse, large destination label, `SlideToDismiss` gesture to prevent accidental dismissal, and `AlarmAudioController` (`AudioAttributes.USAGE_ALARM`, gradual fade-in from `0.1f` over 5–8s, `VibratorManager` rhythmic waveform).
-- [ ] **Battery Optimization & Debug Simulation:** Gentle onboarding/card checking `PowerManager.isIgnoringBatteryOptimizations()` to guide users on OEMs (HyperOS/MIUI, One UI), plus a `BuildConfig.DEBUG`-only route simulation shortcut to inject mock coordinates for testing and portfolio demos.
+- [ ] **AUDIO-01:** Headphone-only audio routing mode with automatic speaker fallback if Bluetooth/wired headphones disconnect.
+- [ ] **SCHED-01:** Recurring weekday/time schedules to auto-arm commute alarms.
+- [ ] **LOC-V2-01:** Tunnel/subway dead-reckoning using last known speed and heading.
 
 ### Out of Scope
 
@@ -33,6 +34,7 @@
 
 ## Context
 
+- **Shipped v1.0 MVP (2026-12-29):** 5 phases (15 plans, 35 tasks), 12 JVM test suites (69/69 tests passing), verified on physical Android device (`686e8344`).
 - **Target Purpose:** Personal use and Android engineering portfolio showcase (demonstrating real-world `ForegroundService` lifecycle handling, adaptive location polling, lock-screen `FullScreenIntent`, and MapLibre GeoJSON rendering).
 - **UX Philosophy (Humanized Commuter Design):**
   - Prioritize short nicknames ("Casa", "Trabalho") over raw street addresses; keep addresses as subtle subtitles.
@@ -58,11 +60,13 @@
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| App name: Cheguei | Matches workspace and natural Brazilian Portuguese commuter framing | — Pending |
-| Dependency Injection: Hilt | Standard Android DI, strong portfolio signal | — Pending |
-| MapLibre 13.7.1 + OpenFreeMap Dark | 100% free, BSD-licensed, no API key or billing account required | — Pending |
-| `FusedLocationProviderClient` + `ForegroundService` over `GeofencingClient` | Real-time reliability without 2–5 min Doze/OEM delays | — Pending |
-| Single `ModalBottomSheet` for alarm creation/editing | Eliminates fragmented screens and duplicated slider controls | — Pending |
+| App name: Cheguei | Matches workspace and natural Brazilian Portuguese commuter framing | ✓ Good |
+| Dependency Injection: Hilt | Standard Android DI, strong portfolio signal | ✓ Good |
+| MapLibre 13.7.1 + OpenFreeMap Dark | 100% free, BSD-licensed, no API key or billing account required | ✓ Good |
+| `FusedLocationProviderClient` + `ForegroundService` over `GeofencingClient` | Real-time reliability without 2–5 min Doze/OEM delays | ✓ Good |
+| Single `ModalBottomSheet` for alarm creation/editing | Eliminates fragmented screens and duplicated slider controls | ✓ Good |
+| Inline `AlarmStatusDot` on Home (`3c365d6`) | Replaced `ActiveMonitorCard` to keep Home calmer; remaining distance stays in persistent notification | ✓ Good |
+| `RingtoneManager.getRingtone` fallback in `AlarmAudioController` (`4101c97`) | Prevents `SecurityException` on HyperOS/MIUI when `MediaPlayer.setDataSource` hits restricted alarm URIs | ✓ Good |
 
 ## Evolution
 
@@ -82,4 +86,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-29 after initialization*
+*Last updated: 2026-12-29 after v1.0 milestone*
