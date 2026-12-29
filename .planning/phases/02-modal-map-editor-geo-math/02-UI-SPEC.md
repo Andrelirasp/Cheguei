@@ -1,7 +1,8 @@
 ---
 phase: "02"
 slug: "modal-map-editor-geo-math"
-status: draft
+status: approved
+reviewed_at: "2026-12-29"
 shadcn_initialized: false
 preset: none
 created: "2026-12-29"
