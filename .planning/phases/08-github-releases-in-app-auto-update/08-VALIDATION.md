@@ -1,10 +1,11 @@
 ---
 phase: 8
 slug: github-releases-in-app-auto-update
-status: ready
+status: validated
 nyquist_compliant: true
-wave_0_complete: false
+wave_0_complete: true
 created: 2026-12-29
+updated: 2026-12-29
 ---
 
 # Phase 8 — Validation Strategy
@@ -20,8 +21,8 @@ created: 2026-12-29
 | **Framework** | JUnit 4 (`4.13.2`) + MockK (`1.14.13`) + Turbine (`1.2.1`) + `kotlinx-coroutines-test` (`1.11.0`) |
 | **Config file** | `app/build.gradle.kts` (`unitTests.isIncludeAndroidResources = false`) |
 | **Quick run command** | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --tests "dev.carloslira.cheguei.domain.update.*" --tests "dev.carloslira.cheguei.data.update.*"` |
-| **Full suite command** | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest` |
-| **Estimated runtime** | ~15–25 seconds |
+| **Full suite command** | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` |
+| **Estimated runtime** | ~15 seconds |
 
 ---
 
@@ -29,7 +30,7 @@ created: 2026-12-29
 
 - **After every task commit:** Run `./gradlew :app:compileDebugKotlin` + targeted unit test class
 - **After every wave:** Run `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest`
-- **Before `/gsd-verify-work`:** Full `:app:testDebugUnitTest` suite green
+- **Before `/gsd-verify-work`:** Full `:app:testDebugUnitTest` suite green (122/122 tests passing)
 - **Max feedback latency:** 30 seconds
 
 ---
@@ -38,11 +39,11 @@ created: 2026-12-29
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 08-01-01 | 08-01 | 1 | UPD-01, UPD-02 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.domain.update.*"` | ❌ W0 | ⬜ pending |
-| 08-01-02 | 08-01 | 1 | UPD-01, UPD-02 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.data.update.*"` | ❌ W0 | ⬜ pending |
-| 08-01-03 | 08-01 | 1 | UPD-02 | compile | `./gradlew :app:compileDebugKotlin` | N/A | ⬜ pending |
-| 08-02-01 | 08-02 | 2 | UPD-01, UPD-02 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.ui.home.HomeViewModelTest"` | ✅ extend | ⬜ pending |
-| 08-02-02 | 08-02 | 2 | UPD-01, UPD-02 | full | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest` | ✅ | ⬜ pending |
+| 08-01-01 | 08-01 | 1 | UPD-01, UPD-02 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.domain.update.*"` | ✅ | ✅ green |
+| 08-01-02 | 08-01 | 1 | UPD-01, UPD-02 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.data.update.*"` | ✅ | ✅ green |
+| 08-01-03 | 08-01 | 1 | UPD-02 | compile | `./gradlew :app:compileDebugKotlin` | N/A | ✅ green |
+| 08-02-01 | 08-02 | 2 | UPD-01, UPD-02 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.ui.home.HomeViewModelTest"` | ✅ | ✅ green |
+| 08-02-02 | 08-02 | 2 | UPD-01, UPD-02 | full | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -50,10 +51,10 @@ created: 2026-12-29
 
 ## Wave 0 Requirements
 
-- [ ] `app/src/test/java/dev/carloslira/cheguei/domain/update/SemVerTest.kt` — `SemVer.parse` (`v1.1.0`, `1.0.0-debug`, `+meta`) and `isNewer` comparisons (`UPD-01`)
-- [ ] `app/src/test/java/dev/carloslira/cheguei/domain/update/ChecksumVerifierTest.kt` — `sha256sum` parsing, raw 64-hex parsing, malformed rejection, and `MessageDigest` SHA-256 verification (`UPD-02`)
-- [ ] `app/src/test/java/dev/carloslira/cheguei/data/update/UpdateRepositoryTest.kt` — 24h cooldown check, silent auto-check errors, manual error surfacing, `cacheDir/updates/` cleanup, determinate progress & delete-on-SHA-failure (`UPD-01`, `UPD-02`)
-- [ ] Extend `app/src/test/java/dev/carloslira/cheguei/ui/home/HomeViewModelTest.kt` — auto-check on launch, manual check, dismiss banner, download/cancel/retry, and `ON_RESUME` install permission resumption (`UPD-01`, `UPD-02`)
+- [x] `app/src/test/java/dev/carloslira/cheguei/domain/update/SemVerTest.kt` — `SemVer.parse` (`v1.1.0`, `1.0.0-debug`, `+meta`) and `isNewer` comparisons (`UPD-01`)
+- [x] `app/src/test/java/dev/carloslira/cheguei/domain/update/ChecksumVerifierTest.kt` — `sha256sum` parsing, raw 64-hex parsing, malformed rejection, and `MessageDigest` SHA-256 verification (`UPD-02`)
+- [x] `app/src/test/java/dev/carloslira/cheguei/data/update/UpdateRepositoryTest.kt` — 24h cooldown check, silent auto-check errors, manual error surfacing, `cacheDir/updates/` cleanup, determinate progress & delete-on-SHA-failure (`UPD-01`, `UPD-02`)
+- [x] `app/src/test/java/dev/carloslira/cheguei/ui/home/HomeViewModelTest.kt` — auto-check on launch, manual check, dismiss banner, download/cancel/retry, and `ON_RESUME` install permission resumption (`UPD-01`, `UPD-02`)
 
 ---
 
@@ -74,4 +75,4 @@ created: 2026-12-29
 - [x] No watch-mode flags
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated (automated JVM suite 122/122 green; physical-device UAT tracked in `08-VERIFICATION.md`)
