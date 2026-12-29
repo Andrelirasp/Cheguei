@@ -1,0 +1,1 @@
+{"content":"FusedLocationProviderClient uses LocationRequest.Builder(Priority, intervalMillis) with foregroundServiceType=location in manifest and FOREGROUND_SERVICE_LOCATION permission on Android 14+.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-12-29T14:50:50.339Z","ttl":86400000,"kind":"web"}

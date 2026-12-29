@@ -1,0 +1,1 @@
+{"content":"Embedding MapView via AndroidView inside ModalBottomSheet requires view.parent?.requestDisallowInterceptTouchEvent(true) on ACTION_DOWN/MOVE and false on ACTION_UP/CANCEL so sheet drag does not hijack map panning.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-12-29T14:50:50.266Z","ttl":86400000,"kind":"web"}
