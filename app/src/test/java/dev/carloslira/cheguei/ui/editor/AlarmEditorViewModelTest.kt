@@ -5,11 +5,13 @@ import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.ui.home.EditorTarget
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +36,7 @@ class AlarmEditorViewModelTest {
     private lateinit var alarmRepository: AlarmRepository
     private lateinit var preferencesDataStore: PreferencesDataStore
     private lateinit var reverseGeocoder: ReverseGeocoder
+    private lateinit var locationServiceController: LocationServiceController
 
     @Before
     fun setup() {
@@ -41,6 +44,7 @@ class AlarmEditorViewModelTest {
         alarmRepository = mockk(relaxed = true)
         preferencesDataStore = mockk(relaxed = true)
         reverseGeocoder = mockk(relaxed = true)
+        locationServiceController = mockk(relaxed = true)
 
         every { preferencesDataStore.defaultRadiusMeters } returns flowOf(500)
         every { preferencesDataStore.gradualVolumeDefault } returns flowOf(true)
@@ -63,6 +67,7 @@ class AlarmEditorViewModelTest {
             alarmRepository = alarmRepository,
             preferencesDataStore = preferencesDataStore,
             reverseGeocoder = reverseGeocoder,
+            locationServiceController = locationServiceController,
             hasLocationPermissionProvider = { hasPermission },
             lastKnownLocationProvider = { lastKnownLocation },
         )
@@ -253,6 +258,30 @@ class AlarmEditorViewModelTest {
 
         assertEquals(1, savedCount)
         assertFalse(viewModel.uiState.value.isSaving)
+        verify(exactly = 1) { locationServiceController.syncMonitoring(true) }
+    }
+
+    @Test
+    fun `onSaveClick saves with isEnabled false when permissionsGranted is false`() = runTest {
+        every { alarmRepository.observeAlarms() } returns flowOf(emptyList())
+        val viewModel = createViewModel()
+        viewModel.openFor(EditorTarget.Create)
+        advanceUntilIdle()
+        viewModel.onLabelChanged("Trabalho")
+
+        var savedCalled = false
+        viewModel.onSaveClick(permissionsGranted = false) { savedCalled = true }
+        advanceUntilIdle()
+
+        assertTrue(savedCalled)
+        coVerify(exactly = 1) {
+            alarmRepository.upsert(
+                match {
+                    it.label == "Trabalho" && !it.isEnabled
+                },
+            )
+        }
+        verify(exactly = 1) { locationServiceController.syncMonitoring(false) }
     }
 
     @Test

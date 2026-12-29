@@ -14,12 +14,14 @@ import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.ui.home.EditorTarget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -29,6 +31,7 @@ class AlarmEditorViewModel internal constructor(
     private val alarmRepository: AlarmRepository,
     private val preferencesDataStore: PreferencesDataStore,
     private val reverseGeocoder: ReverseGeocoder,
+    private val locationServiceController: LocationServiceController,
     private val hasLocationPermissionProvider: () -> Boolean,
     private val lastKnownLocationProvider: () -> Pair<Double, Double>?,
 ) : ViewModel() {
@@ -38,11 +41,13 @@ class AlarmEditorViewModel internal constructor(
         alarmRepository: AlarmRepository,
         preferencesDataStore: PreferencesDataStore,
         reverseGeocoder: ReverseGeocoder,
+        locationServiceController: LocationServiceController,
         @ApplicationContext context: Context,
     ) : this(
         alarmRepository = alarmRepository,
         preferencesDataStore = preferencesDataStore,
         reverseGeocoder = reverseGeocoder,
+        locationServiceController = locationServiceController,
         hasLocationPermissionProvider = {
             ContextCompat.checkSelfPermission(
                 context,
@@ -170,7 +175,10 @@ class AlarmEditorViewModel internal constructor(
         }
     }
 
-    fun onSaveClick(onSaved: () -> Unit) {
+    fun onSaveClick(
+        permissionsGranted: Boolean = true,
+        onSaved: () -> Unit,
+    ) {
         val current = _uiState.value
         if (current.isSaving || current.isDeleting) return
 
@@ -182,6 +190,8 @@ class AlarmEditorViewModel internal constructor(
 
         val sanitizedAddress = current.address.trim().take(AlarmEditorUiState.MAX_ADDRESS_LENGTH)
         val isNewAlarm = current.alarmId == null
+        val targetEnabled = if (isNewAlarm) true else current.isEnabled
+        val finalEnabled = if (permissionsGranted) targetEnabled else false
         val alarm = LocationAlarm(
             id = current.alarmId ?: 0L,
             label = sanitizedLabel,
@@ -193,7 +203,7 @@ class AlarmEditorViewModel internal constructor(
                 AlarmEditorUiState.MAX_RADIUS_METERS,
             ),
             triggerMode = current.triggerMode,
-            isEnabled = if (isNewAlarm) true else current.isEnabled,
+            isEnabled = finalEnabled,
             gradualVolume = current.gradualVolume,
             vibrationEnabled = current.vibrationEnabled,
             createdAt = current.createdAt ?: System.currentTimeMillis(),
@@ -203,6 +213,10 @@ class AlarmEditorViewModel internal constructor(
         viewModelScope.launch {
             try {
                 alarmRepository.upsert(alarm)
+                val hasActiveAlarms = finalEnabled ||
+                    alarmRepository.observeAlarms().firstOrNull().orEmpty()
+                        .any { it.id != current.alarmId && it.isEnabled }
+                locationServiceController.syncMonitoring(hasActiveAlarms)
                 onSaved()
             } finally {
                 _uiState.update { it.copy(isSaving = false) }

@@ -20,6 +20,7 @@ data class HomeUiState(
     val alarms: List<LocationAlarm> = emptyList(),
     val activeBanner: ActiveMonitorBanner? = null,
     val editorTarget: EditorTarget? = null,
+    val showBatteryOptimizationBanner: Boolean = false,
 )
 
 fun formatDistance(meters: Float): String {
