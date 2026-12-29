@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
+milestone: v1.0
 current_phase: 4
-status: completed
-stopped_at: Phase 4 complete — all phases complete
-last_updated: "2026-12-29T20:00:09.303Z"
+status: planning
+stopped_at: Completed 04.1-01-PLAN.md
+last_updated: "2026-12-29T20:23:24.543Z"
 last_activity: 2026-12-29
 last_activity_desc: Phase 4 complete
-state_head: 4101c9768a5dc164de638f0e883319ccfc48fde5
+state_head: 2d2c1ef7e3fa962e1a2f40c746fbbe88c95db378
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 4
-  total_plans: 14
-  completed_plans: 14
-  percent: 100
+  total_plans: 15
+  completed_plans: 15
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 
 Phase: 4
 Plan: Not started
-Status: All phases complete
+Status: planning
 Last activity: 2026-12-29 — Phase 4 complete
 
-Progress: [██████████] 100%
+Progress: [████████░░] 80%
 
 ## Performance Metrics
 
@@ -66,6 +66,7 @@ Progress: [██████████] 100%
 | Phase 02 P02-01 | 1 min | 2 tasks | 5 files |
 | Phase 02 P02-02 | 1min | 2 tasks | 4 files |
 | Phase 02 P02-03 | 3 min | 3 tasks | 4 files |
+| Phase 04.1 P01 | 1m 37s | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -89,6 +90,7 @@ Recent decisions affecting current work:
 - [Phase 02]: Gated LocationManager last-known location lookup behind ACCESS_FINE_LOCATION checkSelfPermission + SecurityException catch, defaulting to São Paulo (-23.5505, -46.6333) without prompting permission (D-01)
 - [Phase 02]: Rendered the center pin dot with CircleLayer on pin-source while keeping the alarm radius strictly on GeoJsonSource + FillLayer/LineLayer
 - [Phase 02]: Animated MapLibre camera only when (latitude, longitude) changes so radius slider drags stay smooth
+- [Phase 04.1]: Applied @param:ApplicationContext on MonitoringNotificationHelper without altering PendingIntent flags or notification channel behavior.
 
 ### Pending Todos
 
@@ -104,6 +106,10 @@ None.
 
 None yet.
 
+### Roadmap Evolution
+
+- Phase 04.1 inserted after Phase 4: Address tech debt: audit & nyquist (URGENT)
+
 ## Deferred Items
 
 | Category | Item | Status | Deferred At | Milestone |
@@ -112,6 +118,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-29T15:47:37.605Z
-Stopped at: Phase 4 complete — all phases complete
+Last session: 2026-12-29T20:23:24.333Z
+Stopped at: Completed 04.1-01-PLAN.md
 Resume file: None

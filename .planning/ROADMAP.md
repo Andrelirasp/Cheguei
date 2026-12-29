@@ -16,6 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Modal Map Editor & Geo Math** - Single `ModalBottomSheet` MapLibre editor, native `Geocoder`, and 64-vertex spherical radius polygon (completed 2026-12-29)
 - [x] **Phase 3: Adaptive Background Location Engine** - `LocationMonitorService` (`FusedLocationProviderClient`), distance-adaptive `PollingPolicy`, `TriggerValidator`, and OEM battery/permission guidance (completed 2026-12-29)
 - [x] **Phase 4: Lock-Screen Trigger, Audio & Debug Simulator** - `FullScreenIntent` `AlarmTriggerActivity`, `SlideToDismiss`, gradual `USAGE_ALARM` audio/vibration, and `MockRouteSimulator` (completed 2026-12-29)
+- [ ] **Phase 04.1: Address tech debt: audit & nyquist**
 
 ## Phase Details
 
@@ -107,7 +108,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 4.1
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -115,3 +116,14 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 2. Modal Map Editor & Geo Math | 3/3 | Complete    | 2026-12-29 |
 | 3. Adaptive Background Location Engine | 3/3 | Complete    | 2026-12-29 |
 | 4. Lock-Screen Trigger, Audio & Debug Simulator | 3/3 | Complete    | 2026-12-29 |
+| 4.1. Address tech debt: audit & nyquist | 1/1 | In Progress | - |
+
+### Phase 04.1: Address tech debt: audit & nyquist (INSERTED)
+
+**Goal:** Resolve all 8 tech debt items from `v1.0-MILESTONE-AUDIT.md` (3-source requirement traceability, Kotlin 2.2 `@param:ApplicationContext` warning, Phase 1-2 audit/UAT reconciliation, and Nyquist `VALIDATION.md` validation).
+**Requirements**: HOME-01, LOC-01, LOC-02, LOC-03, LOC-04, LOC-05
+**Depends on:** Phase 4
+**Plans:** 1/1 plans executed
+
+Plans:
+- [x] 04.1-01-PLAN.md — Fix `@param:ApplicationContext` warning, add Phase 3 `requirements-completed` frontmatter, reconcile Phase 1-2 `REQUIREMENTS.md`/`UAT`/`VERIFICATION`, and validate `01..04-VALIDATION.md`
