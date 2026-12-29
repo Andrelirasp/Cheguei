@@ -1,7 +1,7 @@
 ---
 phase: 06-schema-migration-v1-v2-headphone-audio-routing
-verified: 2026-12-29T21:14:00Z
-status: human_needed
+verified: 2026-12-29T21:44:20Z
+status: passed
 score: 7/7 must-haves verified
 covered_files:
   - ".planning/phases/06-schema-migration-v1-v2-headphone-audio-routing/06-01-PLAN.md"
@@ -38,8 +38,8 @@ human_verification:
 
 **Phase Goal:** Preserve existing v1.0 alarms across a Room v1→v2 migration while letting users route alarm audio exclusively to connected headphones with automatic speaker fallback.
 **Verified:** 2026-12-29T21:14:00Z
-**Status:** human_needed
-**Re-verification:** No — initial verification
+**Status:** passed
+**Re-verification:** Yes — physical device UAT passed (`06-UAT.md`: 4/4 on `25053PC47G`)
 
 ## Goal Achievement
 
@@ -91,8 +91,8 @@ human_verification:
 | Requirement | Source Plan | Description | Status | Evidence |
 | ----------- | ----------- | ----------- | ------ | -------- |
 | `AUDIO-01` | `06-01-PLAN.md` | Toggle *"Tocar só no fone"* per alarm (`headphoneOnly: Boolean` in `LocationAlarm`, Room v2, `AlarmEditorSheet`) | ✓ SATISFIED | `LocationAlarm`, `AlarmEntity`, `ChegueiDatabase.MIGRATION_1_2`, `AlarmEditorSheet`, `AlarmEditorViewModel` + 22 unit tests across migration/repo/editor suites |
-| `AUDIO-02` | `06-02-PLAN.md` | Route `USAGE_ALARM` to connected headphones via `AudioManager.getDevices()` + `MediaPlayer.setPreferredDevice()`, `res/raw/` fallback | ? NEEDS HUMAN (OEM audio HAL) | Automated unit tests (9/9) & code wiring verified; physical OEM device check pending |
-| `AUDIO-03` | `06-02-PLAN.md` | `AudioDeviceCallback` automatic speaker fallback on disconnect preserving fade-in and vibration | ? NEEDS HUMAN (OEM audio HAL) | Automated unit tests (9/9) & code wiring verified; physical OEM device disconnect check pending |
+| `AUDIO-02` | `06-02-PLAN.md` | Route `USAGE_ALARM` to connected headphones via `AudioManager.getDevices()` + `MediaPlayer.setPreferredDevice()`, `res/raw/` fallback | ✓ SATISFIED | Automated unit tests (9/9) + physical device UAT (`06-UAT.md` Tests 2 & 4 on `25053PC47G`) passed |
+| `AUDIO-03` | `06-02-PLAN.md` | `AudioDeviceCallback` automatic speaker fallback on disconnect preserving fade-in and vibration | ✓ SATISFIED | Automated unit tests (9/9) + physical device UAT (`06-UAT.md` Test 3 on `25053PC47G`) passed |
 
 ### Anti-Patterns Found
 

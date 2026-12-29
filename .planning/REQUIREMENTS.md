@@ -15,9 +15,9 @@ Requirements for the v1.1 release. Each maps to roadmap phases.
 
 ### Headphone-Only Audio Routing
 
-- [ ] **AUDIO-01**: User can toggle *"Tocar só no fone"* per alarm (`headphoneOnly: Boolean` in `LocationAlarm` / Room v2 and `AlarmEditorSheet`).
-- [ ] **AUDIO-02**: `AlarmAudioController` routes `USAGE_ALARM` playback to connected headphones (Bluetooth A2DP/BLE or wired/USB) via `AudioManager.getDevices()` + `MediaPlayer.setPreferredDevice()`, using a bundled `res/raw/` audio asset fallback if system alarm URIs fail.
-- [ ] **AUDIO-03**: If headphones disconnect during active playback, `AudioDeviceCallback` automatically falls back to speaker (`setPreferredDevice(null)`) while preserving gradual fade-in and vibration.
+- [x] **AUDIO-01**: User can toggle *"Tocar só no fone"* per alarm (`headphoneOnly: Boolean` in `LocationAlarm` / Room v2 and `AlarmEditorSheet`).
+- [x] **AUDIO-02**: `AlarmAudioController` routes `USAGE_ALARM` playback to connected headphones (Bluetooth A2DP/BLE or wired/USB) via `AudioManager.getDevices()` + `MediaPlayer.setPreferredDevice()`, using a bundled `res/raw/` audio asset fallback if system alarm URIs fail.
+- [x] **AUDIO-03**: If headphones disconnect during active playback, `AudioDeviceCallback` automatically falls back to speaker (`setPreferredDevice(null)`) while preserving gradual fade-in and vibration.
 
 ### Recurring Commute Schedules
 
@@ -51,9 +51,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | REL-01 | Phase 5 | Complete |
 | REL-02 | Phase 5 | Complete |
-| AUDIO-01 | Phase 6 | Pending |
-| AUDIO-02 | Phase 6 | Pending |
-| AUDIO-03 | Phase 6 | Pending |
+| AUDIO-01 | Phase 6 | Complete |
+| AUDIO-02 | Phase 6 | Complete |
+| AUDIO-03 | Phase 6 | Complete |
 | SCHED-01 | Phase 7 | Pending |
 | SCHED-02 | Phase 7 | Pending |
 | UPD-01 | Phase 8 | Pending |

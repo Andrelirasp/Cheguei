@@ -23,7 +23,7 @@
 **Milestone Goal:** Tornar o Cheguei mais prático no uso diário com áudio exclusivo para fones, agendamentos recorrentes por dia/horário, atualização in-app via GitHub Releases e fluxo de release local assinada.
 
 - [x] **Phase 5: Release Signing & Publish Foundation** - Fixed external release keystore and reproducible local GitHub Release publish script (completed 2026-12-29)
-- [ ] **Phase 6: Schema Migration v1→v2 & Headphone Audio Routing** - Non-destructive Room v2 migration and headphone-only audio routing with automatic speaker fallback
+- [x] **Phase 6: Schema Migration v1→v2 & Headphone Audio Routing** - Non-destructive Room v2 migration and headphone-only audio routing with automatic speaker fallback (completed 2026-12-29)
 - [ ] **Phase 7: Recurring Commute Schedules** - Weekday/time-window auto-arming and disarming via AlarmManager and BOOT_COMPLETED
 - [ ] **Phase 8: GitHub Releases In-App Auto-Update** - Throttled GitHub Releases check, SHA-256 verified APK download, and FileProvider installation flow
 
@@ -49,11 +49,11 @@ Plans:
   1. Existing v1.0 alarms survive upgrading to Room schema v2 without data loss, and user can toggle *"Tocar só no fone"* per alarm in `AlarmEditorSheet`.
   2. When *"Tocar só no fone"* is enabled and headphones (Bluetooth A2DP/BLE or wired/USB) are connected, the triggered alarm plays `USAGE_ALARM` audio exclusively through the connected headphones, using a bundled `res/raw/` tone fallback if system alarm URIs fail.
   3. If headphones disconnect during active alarm playback, audio automatically falls back to the device speaker while preserving gradual fade-in and vibration.
-**Plans**: 2 plans
+**Plans**: 2/2 plans complete
 
 Plans:
-- [ ] 06-01-PLAN.md — Room v1→v2 non-destructive migration (`MIGRATION_1_2`) & `AlarmEditorSheet` *"Tocar só no fone"* toggle
-- [ ] 06-02-PLAN.md — Headphone-only `USAGE_ALARM` routing, `res/raw/` fallback & `AudioDeviceCallback` speaker recovery
+- [x] 06-01-PLAN.md — Room v1→v2 non-destructive migration (`MIGRATION_1_2`) & `AlarmEditorSheet` *"Tocar só no fone"* toggle
+- [x] 06-02-PLAN.md — Headphone-only `USAGE_ALARM` routing, `res/raw/` fallback & `AudioDeviceCallback` speaker recovery
 
 ### Phase 7: Recurring Commute Schedules
 **Goal**: Automate daily commute protection with recurring weekday and time-window schedules that reliably arm and disarm alarms without overriding manual user stops.
@@ -84,6 +84,6 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 5. Release Signing & Publish Foundation | v1.1 | 1/1 | Complete    | 2026-12-29 |
-| 6. Schema Migration v1→v2 & Headphone Audio Routing | v1.1 | 0/TBD | Not started | - |
+| 6. Schema Migration v1→v2 & Headphone Audio Routing | v1.1 | 2/2 | Complete    | 2026-12-29 |
 | 7. Recurring Commute Schedules | v1.1 | 0/TBD | Not started | - |
 | 8. GitHub Releases In-App Auto-Update | v1.1 | 0/TBD | Not started | - |
