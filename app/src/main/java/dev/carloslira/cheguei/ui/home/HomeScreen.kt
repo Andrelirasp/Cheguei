@@ -39,8 +39,11 @@ import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -85,6 +88,8 @@ import dev.carloslira.cheguei.ui.permissions.areMonitoringPermissionsGranted
 import dev.carloslira.cheguei.ui.permissions.hasMonitoringPermissions
 import dev.carloslira.cheguei.ui.permissions.requiredMonitoringPermissions
 import dev.carloslira.cheguei.ui.trigger.AlarmTriggerActivity
+import dev.carloslira.cheguei.ui.update.ApkInstaller
+import dev.carloslira.cheguei.ui.update.UpdateDialog
 
 @Composable
 fun HomeScreen(
@@ -132,6 +137,12 @@ fun HomeScreen(
         context.startActivity(intent)
     }
 
+    LaunchedEffect(uiState.updateState.phase) {
+        val ready = uiState.updateState.phase as? UpdatePhase.ReadyToInstall ?: return@LaunchedEffect
+        ApkInstaller.launchApkInstaller(context, ready.apkFile)
+        viewModel.onInstallLaunched()
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -167,23 +178,44 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
 
-                if (BuildConfig.DEBUG) {
-                    AssistChip(
-                        onClick = { showDebugSheet = true },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.debug_simulator_chip),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        },
-                        leadingIcon = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (BuildConfig.DEBUG) {
+                        AssistChip(
+                            onClick = { showDebugSheet = true },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.debug_simulator_chip),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.BugReport,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                        )
+                    }
+
+                    IconButton(onClick = viewModel::onOpenUpdateDialog) {
+                        BadgedBox(
+                            badge = {
+                                if (uiState.updateState.hasAvailableUpdate) {
+                                    Badge()
+                                }
+                            },
+                        ) {
                             Icon(
-                                imageVector = Icons.Rounded.BugReport,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
+                                imageVector = Icons.Rounded.SystemUpdate,
+                                contentDescription = stringResource(R.string.update_icon_cd),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        },
-                    )
+                        }
+                    }
                 }
             }
 
@@ -202,6 +234,18 @@ fun HomeScreen(
                     onDismissClick = viewModel::onDismissBatteryBanner,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            if (uiState.updateState.showUpdateBanner) {
+                val release = (uiState.updateState.phase as? UpdatePhase.Available)?.release
+                if (release != null) {
+                    UpdateAvailableBanner(
+                        versionTag = release.tagName,
+                        onUpdateClick = viewModel::onUpdateBannerClick,
+                        onDismissClick = viewModel::onDismissUpdateBanner,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
 
             if (uiState.alarms.isEmpty()) {
@@ -272,6 +316,93 @@ fun HomeScreen(
             alarms = uiState.alarms,
             onDismiss = { showDebugSheet = false },
         )
+    }
+
+    if (uiState.updateState.isUpdateDialogOpen) {
+        UpdateDialog(
+            state = uiState.updateState,
+            onDismiss = viewModel::onDismissUpdateDialog,
+            onCheckForUpdates = viewModel::onCheckForUpdatesClick,
+            onStartDownload = viewModel::onStartUpdateDownload,
+            onCancelDownload = viewModel::onCancelUpdateDownload,
+            onOpenUnknownAppSources = { ApkInstaller.openUnknownAppSourcesSettings(context) },
+            onInstallNow = {
+                val ready = uiState.updateState.phase as? UpdatePhase.ReadyToInstall
+                if (ready != null) {
+                    ApkInstaller.launchApkInstaller(context, ready.apkFile)
+                    viewModel.onInstallLaunched()
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun UpdateAvailableBanner(
+    versionTag: String,
+    onUpdateClick: () -> Unit,
+    onDismissClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SystemUpdate,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.update_banner_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = stringResource(R.string.update_banner_body, versionTag),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismissClick) {
+                    Text(text = stringResource(R.string.update_banner_dismiss))
+                }
+                FilledTonalButton(
+                    onClick = onUpdateClick,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(text = stringResource(R.string.update_banner_action))
+                }
+            }
+        }
     }
 }
 
