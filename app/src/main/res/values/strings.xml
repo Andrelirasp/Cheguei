@@ -55,4 +55,9 @@
     <string name="battery_banner_body">Evita que o Android pause o alarme em segundo plano.</string>
     <string name="battery_banner_configure">Configurar agora</string>
     <string name="battery_banner_dismiss">Dispensar aviso de bateria</string>
+    <string name="trigger_mode_enter">Entrada</string>
+    <string name="trigger_mode_exit">Saída</string>
+    <string name="trigger_slide_to_dismiss">Deslize para desligar</string>
+    <string name="trigger_arrived_subtitle">Você chegou ao seu destino</string>
+    <string name="trigger_exited_subtitle">Você saiu da área definida</string>
 </resources>
