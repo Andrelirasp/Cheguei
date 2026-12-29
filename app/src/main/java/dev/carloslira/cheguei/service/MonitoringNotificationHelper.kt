@@ -140,8 +140,8 @@ class MonitoringNotificationHelper @Inject constructor(
     ): String {
         return when {
             isWeakSignal -> "Sinal de GPS fraco • $label"
-            remainingMeters != null -> "Monitorando • Faltam ${formatDistance(remainingMeters)} para $label"
-            else -> "Monitorando • $label"
+            remainingMeters != null -> "Faltam ${formatDistance(remainingMeters)} para $label"
+            else -> label
         }
     }
 

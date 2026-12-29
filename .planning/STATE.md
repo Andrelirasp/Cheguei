@@ -91,7 +91,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+- [Phase 03 UAT] Substituir `ActiveMonitorCard` por bolinha de status ao lado do título de cada alarme (azul pulsando = monitorando, vermelha = desativado, laranja = baixa precisão no GPS) → `.planning/todos/pending/home-status-dot-replacing-monitor-card.md`
 
 ### Blockers/Concerns
 

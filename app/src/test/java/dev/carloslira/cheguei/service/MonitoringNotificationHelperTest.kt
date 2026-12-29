@@ -17,7 +17,7 @@ class MonitoringNotificationHelperTest {
             isWeakSignal = false,
         )
 
-        assertEquals("Monitorando • Faltam 2.4 km para Estação Sé", text)
+        assertEquals("Faltam 2.4 km para Estação Sé", text)
     }
 
     @Test
@@ -28,7 +28,7 @@ class MonitoringNotificationHelperTest {
             isWeakSignal = false,
         )
 
-        assertEquals("Monitorando • Faltam 450 m para Casa", text)
+        assertEquals("Faltam 450 m para Casa", text)
     }
 
     @Test
@@ -39,7 +39,7 @@ class MonitoringNotificationHelperTest {
             isWeakSignal = false,
         )
 
-        assertEquals("Monitorando • Trabalho", text)
+        assertEquals("Trabalho", text)
     }
 
     @Test

@@ -39,8 +39,8 @@
     <string name="notification_channel_monitoring_description">Exibe o progresso em tempo real enquanto um alarme de localização está ativo.</string>
     <string name="notification_channel_arrival_name">Alertas de chegada</string>
     <string name="notification_channel_arrival_description">Notifica quando você atinge o perímetro de um alarme ativo.</string>
-    <string name="notification_monitoring_distance">Monitorando • Faltam %1$s para %2$s</string>
-    <string name="notification_monitoring_searching">Monitorando • %1$s</string>
+    <string name="notification_monitoring_distance">Faltam %1$s para %2$s</string>
+    <string name="notification_monitoring_searching">%1$s</string>
     <string name="notification_monitoring_weak_signal">Sinal de GPS fraco • %1$s</string>
     <string name="notification_action_stop">Parar monitoramento</string>
     <string name="notification_arrival_title">Cheguei! %1$s</string>
@@ -49,8 +49,8 @@
     <string name="permission_rationale_body">Para monitorar sua aproximação em segundo plano e tocar o alarme na hora certa, o Cheguei precisa acessar sua localização e enviar notificações.</string>
     <string name="permission_rationale_continue">Continuar</string>
     <string name="permission_rationale_dismiss">Agora não</string>
-    <string name="battery_banner_title">Mantenha o alarme confiável</string>
-    <string name="battery_banner_body">A otimização de bateria do aparelho pode pausar o monitoramento em segundo plano.</string>
-    <string name="battery_banner_configure">Configurar</string>
-    <string name="battery_banner_dismiss">Dispensar</string>
+    <string name="battery_banner_title">Desative a economia de bateria</string>
+    <string name="battery_banner_body">Evita que o Android pause o alarme em segundo plano.</string>
+    <string name="battery_banner_configure">Configurar agora</string>
+    <string name="battery_banner_dismiss">Dispensar aviso de bateria</string>
 </resources>

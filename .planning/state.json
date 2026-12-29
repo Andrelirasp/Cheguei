@@ -1,0 +1,33 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": null,
+  "phases": [
+    {
+      "number": "1",
+      "name": "Foundation, Persistence & Reactive Home",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Modal Map Editor & Geo Math",
+      "status": "complete"
+    },
+    {
+      "number": "3",
+      "name": "Adaptive Background Location Engine",
+      "status": "pending"
+    },
+    {
+      "number": "4",
+      "name": "Lock-Screen Trigger, Audio & Debug Simulator",
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (plan phase 3)",
+    "reason": "Phase 3 of 4 — needs a plan"
+  },
+  "updated_at": "2026-12-29T15:59:27.356Z"
+}
