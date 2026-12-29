@@ -51,6 +51,9 @@ class AlarmTriggerActivity : ComponentActivity() {
             }
 
             val currentArgs = triggerArgs ?: return@setContent
+            LaunchedEffect(currentArgs.alarmId) {
+                viewModel.observeAlarm(currentArgs.alarmId)
+            }
             ChegueiTheme {
                 AlarmTriggerScreen(
                     label = currentArgs.label,

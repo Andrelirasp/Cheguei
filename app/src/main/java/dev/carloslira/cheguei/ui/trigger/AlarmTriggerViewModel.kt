@@ -8,6 +8,7 @@ import dev.carloslira.cheguei.service.AlarmAudioController
 import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.service.MonitorStateHolder
 import dev.carloslira.cheguei.service.MonitoringNotificationHelper
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,17 +34,40 @@ class AlarmTriggerViewModel @Inject constructor(
     val isDismissed: StateFlow<Boolean> = _isDismissed.asStateFlow()
 
     private var isDismissing = false
+    private var observedAlarmId: Long = -1L
+    private var observerJob: Job? = null
+
+    fun observeAlarm(alarmId: Long) {
+        if (alarmId <= 0L || observedAlarmId == alarmId) {
+            return
+        }
+        observedAlarmId = alarmId
+        observerJob?.cancel()
+        observerJob = viewModelScope.launch {
+            alarmRepository.observeAlarms().collect { alarms ->
+                val alarm = alarms.firstOrNull { it.id == alarmId }
+                if ((alarm == null || !alarm.isEnabled) && !isDismissing && !_isDismissed.value) {
+                    finishTrigger(alarmId = alarmId, disableInRepo = false)
+                }
+            }
+        }
+    }
 
     fun dismissAlarm(alarmId: Long) {
+        finishTrigger(alarmId = alarmId, disableInRepo = true)
+    }
+
+    private fun finishTrigger(alarmId: Long, disableInRepo: Boolean) {
         if (isDismissing || _isDismissed.value) {
             return
         }
         isDismissing = true
+        observerJob?.cancel()
         alarmAudioController.stop()
         monitoringNotificationHelper.cancelArrivalNotification(alarmId)
 
         viewModelScope.launch {
-            if (alarmId > 0L) {
+            if (disableInRepo && alarmId > 0L) {
                 alarmRepository.setEnabled(alarmId, false)
             }
             val hasOtherActive = alarmRepository.observeAlarms()

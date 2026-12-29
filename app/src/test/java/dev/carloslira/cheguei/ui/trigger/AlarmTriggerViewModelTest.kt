@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -124,6 +125,89 @@ class AlarmTriggerViewModelTest {
         coVerify(exactly = 1) { alarmRepository.setEnabled(10L, false) }
         verify(exactly = 1) { locationServiceController.syncMonitoring(true) }
         assertEquals(MonitorState.Idle, monitorStateHolder.state.value)
+        assertTrue(viewModel.isDismissed.value)
+    }
+
+    @Test
+    fun `observeAlarm auto-dismisses when triggered alarm is externally disabled`() = runTest {
+        alarmsFlow.value = listOf(
+            sampleAlarm(id = 10L, label = "Estação Sé", isEnabled = true),
+        )
+        monitorStateHolder.update(
+            MonitorState.Triggered(
+                alarmId = 10L,
+                label = "Estação Sé",
+                triggerMode = TriggerMode.ENTER,
+            ),
+        )
+        val viewModel = createViewModel()
+
+        viewModel.observeAlarm(10L)
+        advanceUntilIdle()
+        assertFalse(viewModel.isDismissed.value)
+
+        alarmsFlow.value = listOf(
+            sampleAlarm(id = 10L, label = "Estação Sé", isEnabled = false),
+        )
+        advanceUntilIdle()
+
+        verify(exactly = 1) { alarmAudioController.stop() }
+        verify(exactly = 1) { monitoringNotificationHelper.cancelArrivalNotification(10L) }
+        coVerify(exactly = 0) { alarmRepository.setEnabled(any(), any()) }
+        verify(exactly = 1) { locationServiceController.syncMonitoring(false) }
+        assertEquals(MonitorState.Idle, monitorStateHolder.state.value)
+        assertTrue(viewModel.isDismissed.value)
+    }
+
+    @Test
+    fun `observeAlarm auto-dismisses when triggered alarm is deleted from repository`() = runTest {
+        alarmsFlow.value = listOf(
+            sampleAlarm(id = 10L, label = "Estação Sé", isEnabled = true),
+            sampleAlarm(id = 20L, label = "Casa", isEnabled = true),
+        )
+        monitorStateHolder.update(
+            MonitorState.Triggered(
+                alarmId = 10L,
+                label = "Estação Sé",
+                triggerMode = TriggerMode.ENTER,
+            ),
+        )
+        val viewModel = createViewModel()
+
+        viewModel.observeAlarm(10L)
+        advanceUntilIdle()
+        assertFalse(viewModel.isDismissed.value)
+
+        alarmsFlow.value = listOf(
+            sampleAlarm(id = 20L, label = "Casa", isEnabled = true),
+        )
+        advanceUntilIdle()
+
+        verify(exactly = 1) { alarmAudioController.stop() }
+        verify(exactly = 1) { monitoringNotificationHelper.cancelArrivalNotification(10L) }
+        coVerify(exactly = 0) { alarmRepository.setEnabled(any(), any()) }
+        verify(exactly = 1) { locationServiceController.syncMonitoring(true) }
+        assertEquals(MonitorState.Idle, monitorStateHolder.state.value)
+        assertTrue(viewModel.isDismissed.value)
+    }
+
+    @Test
+    fun `observeAlarm does not double-stop when dismissAlarm is already in progress`() = runTest {
+        alarmsFlow.value = listOf(
+            sampleAlarm(id = 10L, label = "Estação Sé", isEnabled = true),
+        )
+        val viewModel = createViewModel()
+
+        viewModel.observeAlarm(10L)
+        viewModel.dismissAlarm(10L)
+        alarmsFlow.value = listOf(
+            sampleAlarm(id = 10L, label = "Estação Sé", isEnabled = false),
+        )
+        advanceUntilIdle()
+
+        verify(exactly = 1) { alarmAudioController.stop() }
+        verify(exactly = 1) { monitoringNotificationHelper.cancelArrivalNotification(10L) }
+        coVerify(exactly = 1) { alarmRepository.setEnabled(10L, false) }
         assertTrue(viewModel.isDismissed.value)
     }
 }
