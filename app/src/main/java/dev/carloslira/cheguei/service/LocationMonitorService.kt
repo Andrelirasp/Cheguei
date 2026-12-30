@@ -231,7 +231,9 @@ class LocationMonitorService : Service() {
 
                 isStopping = false
                 activeAlarms = enabledAlarms
-                updateMonitoringFromCurrentLocation(enabledAlarms)
+                if (!isDeadReckoningActive) {
+                    updateMonitoringFromCurrentLocation(enabledAlarms)
+                }
             }
         }
     }
