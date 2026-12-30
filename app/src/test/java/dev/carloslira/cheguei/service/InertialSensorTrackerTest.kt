@@ -139,4 +139,36 @@ class InertialSensorTrackerTest {
         assertEquals(20.0, yawDeltas[0], 1e-6)
         assertEquals(-20.0, yawDeltas[1], 1e-6)
     }
+
+    @Test
+    fun `TYPE_ROTATION_VECTOR emits yaw deltas and stop resets baseline azimuth`() {
+        val sensorManager = mockk<SensorManager>(relaxed = true)
+        val rotationVector = mockk<Sensor>()
+        every { sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) } returns null
+        every { sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) } returns null
+        every { sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) } returns rotationVector
+
+        val yawDeltas = mutableListOf<Double>()
+        val tracker = InertialSensorTracker(
+            sensorManager = sensorManager,
+            azimuthExtractor = { values -> values.firstOrNull()?.toDouble() },
+        )
+
+        tracker.start(
+            onLinearAcceleration = { _, _, _, _ -> },
+            onHeadingDelta = { delta -> yawDeltas.add(delta) },
+        )
+        tracker.handleSensorEvent(Sensor.TYPE_ROTATION_VECTOR, floatArrayOf(100f), 100L)
+        tracker.handleSensorEvent(Sensor.TYPE_ROTATION_VECTOR, floatArrayOf(115f), 200L)
+        tracker.stop()
+
+        tracker.start(
+            onLinearAcceleration = { _, _, _, _ -> },
+            onHeadingDelta = { delta -> yawDeltas.add(delta) },
+        )
+        tracker.handleSensorEvent(Sensor.TYPE_ROTATION_VECTOR, floatArrayOf(250f), 300L)
+        tracker.handleSensorEvent(Sensor.TYPE_ROTATION_VECTOR, floatArrayOf(260f), 400L)
+
+        assertEquals(listOf(15.0, 10.0), yawDeltas)
+    }
 }
