@@ -16,6 +16,7 @@ data class LocationFix(
     val accuracyMeters: Float,
     val hasAccuracy: Boolean,
     val elapsedRealtimeNanos: Long,
+    val isEstimated: Boolean = false,
 )
 
 /**
@@ -36,7 +37,7 @@ class TriggerValidator internal constructor(
     @Inject
     constructor() : this(nowElapsedNanos = { SystemClock.elapsedRealtimeNanos() })
 
-    private var lastAcceptedFix: LocationFix? = null
+    private var lastAcceptedGpsFix: LocationFix? = null
     private val consecutiveHits = mutableMapOf<Long, Int>()
 
     fun evaluate(
@@ -52,24 +53,25 @@ class TriggerValidator internal constructor(
             return ValidationResult.Rejected
         }
 
-        lastAcceptedFix?.let { previous ->
-            val dtNanos = fix.elapsedRealtimeNanos - previous.elapsedRealtimeNanos
-            if (dtNanos > 0L) {
-                val dtSeconds = dtNanos / NANOS_PER_SECOND
-                val distanceMeters = GeoUtils.distanceMeters(
-                    lat1 = previous.latitude,
-                    lng1 = previous.longitude,
-                    lat2 = fix.latitude,
-                    lng2 = fix.longitude,
-                )
-                val speedMps = distanceMeters / dtSeconds
-                if (speedMps > MAX_SPEED_METERS_PER_SECOND) {
-                    return ValidationResult.Rejected
+        if (!fix.isEstimated) {
+            lastAcceptedGpsFix?.let { previous ->
+                val dtNanos = fix.elapsedRealtimeNanos - previous.elapsedRealtimeNanos
+                if (dtNanos > 0L) {
+                    val dtSeconds = dtNanos / NANOS_PER_SECOND
+                    val distanceMeters = GeoUtils.distanceMeters(
+                        lat1 = previous.latitude,
+                        lng1 = previous.longitude,
+                        lat2 = fix.latitude,
+                        lng2 = fix.longitude,
+                    )
+                    val speedMps = distanceMeters / dtSeconds
+                    if (speedMps > MAX_SPEED_METERS_PER_SECOND) {
+                        return ValidationResult.Rejected
+                    }
                 }
             }
+            lastAcceptedGpsFix = fix
         }
-
-        lastAcceptedFix = fix
 
         val activeIds = activeAlarms.mapTo(HashSet(activeAlarms.size)) { it.id }
         consecutiveHits.keys.retainAll(activeIds)
@@ -109,7 +111,7 @@ class TriggerValidator internal constructor(
     }
 
     fun reset() {
-        lastAcceptedFix = null
+        lastAcceptedGpsFix = null
         consecutiveHits.clear()
     }
 

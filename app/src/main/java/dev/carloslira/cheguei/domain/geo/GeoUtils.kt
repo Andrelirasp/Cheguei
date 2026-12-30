@@ -63,6 +63,51 @@ object GeoUtils {
         return ring
     }
 
+    fun bearingDegrees(
+        lat1: Double,
+        lng1: Double,
+        lat2: Double,
+        lng2: Double,
+    ): Double {
+        val rLat1 = Math.toRadians(lat1)
+        val rLat2 = Math.toRadians(lat2)
+        val dLng = Math.toRadians(lng2 - lng1)
+
+        val y = sin(dLng) * cos(rLat2)
+        val x = cos(rLat1) * sin(rLat2) - sin(rLat1) * cos(rLat2) * cos(dLng)
+        val rawDegrees = Math.toDegrees(atan2(y, x))
+        return ((rawDegrees % 360.0) + 360.0) % 360.0
+    }
+
+    fun destinationPoint(
+        lat: Double,
+        lng: Double,
+        distanceMeters: Double,
+        bearingDegrees: Double,
+    ): Pair<Double, Double> {
+        if (distanceMeters <= 0.0) return lat to lng
+
+        val angularDistance = distanceMeters / EARTH_RADIUS_METERS
+        val rLat = Math.toRadians(lat)
+        val rLng = Math.toRadians(lng)
+        val rBearing = Math.toRadians(bearingDegrees)
+
+        val sinLat = sin(rLat)
+        val cosLat = cos(rLat)
+        val sinAngular = sin(angularDistance)
+        val cosAngular = cos(angularDistance)
+
+        val destLatRad = asin(
+            (sinLat * cosAngular + cosLat * sinAngular * cos(rBearing)).coerceIn(-1.0, 1.0),
+        )
+        val destLngRad = rLng + atan2(
+            sin(rBearing) * sinAngular * cosLat,
+            cosAngular - sinLat * sin(destLatRad),
+        )
+        val normalizedLng = ((Math.toDegrees(destLngRad) + 540.0) % 360.0) - 180.0
+        return Math.toDegrees(destLatRad) to normalizedLng
+    }
+
     fun isValidCoordinate(latitude: Double, longitude: Double): Boolean {
         if (!latitude.isFinite() || !longitude.isFinite()) return false
         return latitude in -90.0..90.0 && longitude in -180.0..180.0
