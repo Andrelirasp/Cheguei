@@ -38,6 +38,7 @@ class TriggerValidator internal constructor(
     constructor() : this(nowElapsedNanos = { SystemClock.elapsedRealtimeNanos() })
 
     private var lastAcceptedGpsFix: LocationFix? = null
+    private var sawEstimatedFixSinceLastGps: Boolean = false
     private val consecutiveHits = mutableMapOf<Long, Int>()
 
     fun evaluate(
@@ -58,19 +59,24 @@ class TriggerValidator internal constructor(
                 val dtNanos = fix.elapsedRealtimeNanos - previous.elapsedRealtimeNanos
                 if (dtNanos > 0L) {
                     val dtSeconds = dtNanos / NANOS_PER_SECOND
-                    val distanceMeters = GeoUtils.distanceMeters(
-                        lat1 = previous.latitude,
-                        lng1 = previous.longitude,
-                        lat2 = fix.latitude,
-                        lng2 = fix.longitude,
-                    )
-                    val speedMps = distanceMeters / dtSeconds
-                    if (speedMps > MAX_SPEED_METERS_PER_SECOND) {
-                        return ValidationResult.Rejected
+                    if (dtSeconds < POST_TUNNEL_GAP_SECONDS && !sawEstimatedFixSinceLastGps) {
+                        val distanceMeters = GeoUtils.distanceMeters(
+                            lat1 = previous.latitude,
+                            lng1 = previous.longitude,
+                            lat2 = fix.latitude,
+                            lng2 = fix.longitude,
+                        )
+                        val speedMps = distanceMeters / dtSeconds
+                        if (speedMps > MAX_SPEED_METERS_PER_SECOND) {
+                            return ValidationResult.Rejected
+                        }
                     }
                 }
             }
             lastAcceptedGpsFix = fix
+            sawEstimatedFixSinceLastGps = false
+        } else {
+            sawEstimatedFixSinceLastGps = true
         }
 
         val activeIds = activeAlarms.mapTo(HashSet(activeAlarms.size)) { it.id }
@@ -78,7 +84,17 @@ class TriggerValidator internal constructor(
 
         val triggeredAlarms = mutableListOf<LocationAlarm>()
         for (alarm in activeAlarms) {
-            if (fix.accuracyMeters > alarm.radiusMeters / 2f) {
+            val maxAlarmAccuracy = if (fix.isEstimated) {
+                alarm.radiusMeters * ESTIMATED_ACCURACY_RATIO
+            } else {
+                alarm.radiusMeters / 2f
+            }
+            if (fix.accuracyMeters > maxAlarmAccuracy) {
+                continue
+            }
+
+            if (fix.isEstimated && alarm.triggerMode == TriggerMode.EXIT) {
+                consecutiveHits[alarm.id] = 0
                 continue
             }
 
@@ -94,9 +110,15 @@ class TriggerValidator internal constructor(
                 TriggerMode.EXIT -> distance > alarm.radiusMeters
             }
 
+            val requiredHits = if (fix.isEstimated) {
+                REQUIRED_ESTIMATED_HITS
+            } else {
+                REQUIRED_CONSECUTIVE_HITS
+            }
+
             if (matchesTriggerCondition) {
                 val hits = (consecutiveHits[alarm.id] ?: 0) + 1
-                if (hits >= REQUIRED_CONSECUTIVE_HITS) {
+                if (hits >= requiredHits) {
                     consecutiveHits.remove(alarm.id)
                     triggeredAlarms.add(alarm)
                 } else {
@@ -112,6 +134,7 @@ class TriggerValidator internal constructor(
 
     fun reset() {
         lastAcceptedGpsFix = null
+        sawEstimatedFixSinceLastGps = false
         consecutiveHits.clear()
     }
 
@@ -120,6 +143,9 @@ class TriggerValidator internal constructor(
         const val MAX_ACCURACY_METERS: Float = 100f
         const val MAX_SPEED_METERS_PER_SECOND: Double = 50.0
         const val REQUIRED_CONSECUTIVE_HITS: Int = 2
+        const val REQUIRED_ESTIMATED_HITS: Int = 3
+        const val ESTIMATED_ACCURACY_RATIO: Float = 0.4f
+        const val POST_TUNNEL_GAP_SECONDS: Double = 10.0
         private const val NANOS_PER_SECOND: Double = 1_000_000_000.0
     }
 }

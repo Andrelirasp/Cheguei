@@ -37,12 +37,14 @@ class TriggerValidatorTest {
         accuracy: Float = 15f,
         hasAccuracy: Boolean = true,
         elapsedNanos: Long = nowNanos - 1_000_000_000L,
+        isEstimated: Boolean = false,
     ) = LocationFix(
         latitude = lat,
         longitude = lng,
         accuracyMeters = accuracy,
         hasAccuracy = hasAccuracy,
         elapsedRealtimeNanos = elapsedNanos,
+        isEstimated = isEstimated,
     )
 
     @Test
@@ -171,5 +173,99 @@ class TriggerValidatorTest {
         nowNanos += 2_000_000_000L
         val afterReset = validator.evaluate(fixAt(enterAlarm.latitude, enterAlarm.longitude), listOf(enterAlarm, otherAlarm))
         assertTrue((afterReset as ValidationResult.Valid).triggeredAlarms.isEmpty())
+    }
+
+    @Test
+    fun `blocks EXIT mode on estimated fixes and clears prior EXIT hits`() {
+        // 1 real GPS hit outside exitAlarm
+        val realHit1 = validator.evaluate(fixAt(-23.5550, -46.6333), listOf(exitAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), realHit1)
+
+        // Estimated fixes outside exitAlarm must NOT trigger EXIT and must clear prior EXIT hits
+        nowNanos += 2_000_000_000L
+        val est1 = validator.evaluate(fixAt(-23.5560, -46.6333, isEstimated = true), listOf(exitAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), est1)
+
+        nowNanos += 2_000_000_000L
+        val est2 = validator.evaluate(fixAt(-23.5570, -46.6333, isEstimated = true), listOf(exitAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), est2)
+
+        // Next real GPS hit outside should only be hit 1 again (prior hit was cleared)
+        nowNanos += 2_000_000_000L
+        val realAfterEst = validator.evaluate(fixAt(-23.5550, -46.6333), listOf(exitAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), realAfterEst)
+
+        // Second real GPS hit confirms EXIT
+        nowNanos += 2_000_000_000L
+        val realHit2 = validator.evaluate(fixAt(-23.5550, -46.6333), listOf(exitAlarm))
+        assertEquals(ValidationResult.Valid(listOf(exitAlarm)), realHit2)
+    }
+
+    @Test
+    fun `gates estimated ENTER on 0_4R accuracy and 3 consecutive hits`() {
+        // enterAlarm radius = 200m -> 0.4 * 200 = 80m max accuracy for estimated fixes
+        // 85m passes global (100m) and real GPS (100m), but must be ignored for estimated fixes
+        repeat(3) {
+            nowNanos += 2_000_000_000L
+            val tooInaccurate = validator.evaluate(
+                fixAt(enterAlarm.latitude, enterAlarm.longitude, accuracy = 85f, isEstimated = true),
+                listOf(enterAlarm),
+            )
+            assertEquals(ValidationResult.Valid(emptyList()), tooInaccurate)
+        }
+
+        // 80m accuracy passes 0.4R gate, requiring 3 consecutive hits
+        nowNanos += 2_000_000_000L
+        assertEquals(
+            ValidationResult.Valid(emptyList()),
+            validator.evaluate(
+                fixAt(enterAlarm.latitude, enterAlarm.longitude, accuracy = 80f, isEstimated = true),
+                listOf(enterAlarm),
+            ),
+        )
+
+        nowNanos += 2_000_000_000L
+        assertEquals(
+            ValidationResult.Valid(emptyList()),
+            validator.evaluate(
+                fixAt(enterAlarm.latitude, enterAlarm.longitude, accuracy = 80f, isEstimated = true),
+                listOf(enterAlarm),
+            ),
+        )
+
+        nowNanos += 2_000_000_000L
+        assertEquals(
+            ValidationResult.Valid(listOf(enterAlarm)),
+            validator.evaluate(
+                fixAt(enterAlarm.latitude, enterAlarm.longitude, accuracy = 80f, isEstimated = true),
+                listOf(enterAlarm),
+            ),
+        )
+    }
+
+    @Test
+    fun `recovers cleanly on post-tunnel real GPS jump after 10s gap or intervening estimated fixes`() {
+        // Real GPS fix before tunnel
+        val preTunnel = validator.evaluate(fixAt(-23.5600, -46.6333), listOf(enterAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), preTunnel)
+
+        // Case A: 10s gap before next real GPS fix > 1.1 km away (> 110 m/s) -> accepted
+        nowNanos += 10_000_000_000L
+        val postTunnelGap = validator.evaluate(fixAt(enterAlarm.latitude, enterAlarm.longitude), listOf(enterAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), postTunnelGap)
+
+        // Subsequent < 10s real GPS teleport without intervening DR is still rejected
+        nowNanos += 2_000_000_000L
+        val teleport = validator.evaluate(fixAt(-23.5700, -46.6333), listOf(enterAlarm))
+        assertEquals(ValidationResult.Rejected, teleport)
+
+        // Case B: Intervening estimated fix allows < 10s real GPS recovery without overwriting lastAcceptedGpsFix
+        nowNanos += 2_000_000_000L
+        val estimated = validator.evaluate(fixAt(-23.5550, -46.6333, isEstimated = true), listOf(enterAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), estimated)
+
+        nowNanos += 2_000_000_000L
+        val postDrReal = validator.evaluate(fixAt(-23.5700, -46.6333), listOf(enterAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), postDrReal)
     }
 }
