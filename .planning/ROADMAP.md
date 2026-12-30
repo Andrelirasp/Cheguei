@@ -46,7 +46,10 @@
   2. When `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, or `MY_PACKAGE_REPLACED` fires while inside an active schedule window, eligible `scheduleEnabled` alarms are retroactively armed via `armBySchedule()` (`armedBySchedule = true`).
   3. On Android 14+ when background foreground-service start is blocked during retroactive arming, the user receives the high-priority tap-to-start notification fallback.
   4. Alarms that were manually stopped or dismissed during the current window are preserved and not unexpectedly re-armed on reboot or time-change broadcasts.
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 09-01-PLAN.md — Harden ScheduleReceiver for multi-alarm END audio stop (SCHED-03) and retroactive mid-window arming with manual-stop preservation (SCHED-04)
 
 ### Phase 10: Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety
 **Goal**: The pure-Kotlin location domain accurately extrapolates movement through GPS blackouts with bounded uncertainty and protects against false triggers or tunnel-exit rejections.
