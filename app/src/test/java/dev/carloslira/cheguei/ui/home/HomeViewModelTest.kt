@@ -8,6 +8,8 @@ import dev.carloslira.cheguei.domain.geo.formatDistance
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
 import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.domain.schedule.ScheduleDays
+import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
 import dev.carloslira.cheguei.domain.update.ChecksumMismatchException
 import dev.carloslira.cheguei.domain.update.ReleaseInfo
 import dev.carloslira.cheguei.domain.update.UpdateCheckResult
@@ -40,6 +42,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -86,6 +90,7 @@ class HomeViewModelTest {
         canUseFullScreenIntent: () -> Boolean = { true },
         canRequestPackageInstalls: () -> Boolean = { true },
         currentVersionName: () -> String = { "1.0.0" },
+        clock: () -> ZonedDateTime = { ZonedDateTime.now() },
     ) = HomeViewModel(
         alarmRepository = alarmRepository,
         monitorStateHolder = monitorStateHolder,
@@ -96,6 +101,8 @@ class HomeViewModelTest {
         canUseFullScreenIntentProvider = canUseFullScreenIntent,
         canRequestPackageInstallsProvider = canRequestPackageInstalls,
         currentVersionNameProvider = currentVersionName,
+        scheduleWindowCalculator = ScheduleWindowCalculator(),
+        clock = clock,
     )
 
     @After
@@ -492,5 +499,40 @@ class HomeViewModelTest {
             verify(exactly = 1) { updateRepository.downloadAndVerify(release) }
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `onToggleAlarm records suppression for active scheduled alarm on disable and clears on enable`() = runTest {
+        val zone = ZoneId.of("America/Sao_Paulo")
+        val now = ZonedDateTime.of(2026, 12, 28, 7, 30, 0, 0, zone) // Monday 07:30
+        val expectedWindowStart = ZonedDateTime.of(2026, 12, 28, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val scheduledAlarm = sampleAlarm(id = 5L, label = "Trabalho", isEnabled = true).copy(
+            scheduleEnabled = true,
+            scheduleDaysMask = ScheduleDays.WEEKDAYS_MASK,
+            scheduleStartMinutes = 7 * 60,
+            scheduleEndMinutes = 9 * 60,
+        )
+        coEvery { alarmRepository.getById(5L) } returns scheduledAlarm
+        val viewModel = createViewModel(clock = { now })
+
+        viewModel.onToggleAlarm(5L, false)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { preferencesDataStore.setScheduleSuppressedWindowStart(5L, expectedWindowStart) }
+
+        viewModel.onToggleAlarm(5L, true)
+        advanceUntilIdle()
+        coVerify(exactly = 1) { preferencesDataStore.clearScheduleSuppressedWindowStart(5L) }
+    }
+
+    @Test
+    fun `onToggleAlarm does not record suppression for non-scheduled alarm on disable`() = runTest {
+        val nonScheduledAlarm = sampleAlarm(id = 6L, label = "Mercado", isEnabled = true)
+        coEvery { alarmRepository.getById(6L) } returns nonScheduledAlarm
+        val viewModel = createViewModel()
+
+        viewModel.onToggleAlarm(6L, false)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { preferencesDataStore.setScheduleSuppressedWindowStart(any(), any()) }
     }
 }

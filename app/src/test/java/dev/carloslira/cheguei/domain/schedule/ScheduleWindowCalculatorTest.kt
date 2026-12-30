@@ -124,4 +124,30 @@ class ScheduleWindowCalculatorTest {
             fallEnd?.triggerAtMillis,
         )
     }
+
+    @Test
+    fun `activeWindowStartMillis returns start epoch for same-day and overnight windows and null outside or invalid`() {
+        val sameDay = ZonedDateTime.of(2026, 12, 28, 8, 15, 0, 0, spZone) // Monday 08:15
+        assertEquals(
+            ZonedDateTime.of(2026, 12, 28, 7, 0, 0, 0, spZone).toInstant().toEpochMilli(),
+            calculator.activeWindowStartMillis(ScheduleDays.WEEKDAYS_MASK, 7 * 60, 9 * 60, sameDay),
+        )
+
+        val overnightBeforeMidnight = ZonedDateTime.of(2026, 12, 25, 23, 30, 0, 0, spZone) // Friday 23:30
+        assertEquals(
+            ZonedDateTime.of(2026, 12, 25, 22, 0, 0, 0, spZone).toInstant().toEpochMilli(),
+            calculator.activeWindowStartMillis(ScheduleDays.FRIDAY, 22 * 60, 2 * 60, overnightBeforeMidnight),
+        )
+
+        val overnightAfterMidnight = ZonedDateTime.of(2026, 12, 26, 1, 15, 0, 0, spZone) // Saturday 01:15
+        assertEquals(
+            ZonedDateTime.of(2026, 12, 25, 22, 0, 0, 0, spZone).toInstant().toEpochMilli(),
+            calculator.activeWindowStartMillis(ScheduleDays.FRIDAY, 22 * 60, 2 * 60, overnightAfterMidnight),
+        )
+
+        val outside = ZonedDateTime.of(2026, 12, 28, 10, 0, 0, 0, spZone)
+        assertNull(calculator.activeWindowStartMillis(ScheduleDays.WEEKDAYS_MASK, 7 * 60, 9 * 60, outside))
+        assertNull(calculator.activeWindowStartMillis(0, 7 * 60, 9 * 60, sameDay))
+        assertNull(calculator.activeWindowStartMillis(ScheduleDays.WEEKDAYS_MASK, 7 * 60, 7 * 60, sameDay))
+    }
 }
