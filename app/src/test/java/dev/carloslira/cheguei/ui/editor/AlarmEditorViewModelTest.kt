@@ -1,7 +1,6 @@
 package dev.carloslira.cheguei.ui.editor
 
 import dev.carloslira.cheguei.data.geo.ReverseGeocoder
-import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
@@ -39,7 +38,6 @@ class AlarmEditorViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var alarmRepository: AlarmRepository
-    private lateinit var preferencesDataStore: PreferencesDataStore
     private lateinit var reverseGeocoder: ReverseGeocoder
     private lateinit var locationServiceController: LocationServiceController
     private lateinit var scheduleAlarmManager: ScheduleAlarmManager
@@ -49,15 +47,11 @@ class AlarmEditorViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         alarmRepository = mockk(relaxed = true)
-        preferencesDataStore = mockk(relaxed = true)
         reverseGeocoder = mockk(relaxed = true)
         locationServiceController = mockk(relaxed = true)
         scheduleAlarmManager = mockk(relaxed = true)
         scheduleWindowCalculator = ScheduleWindowCalculator()
 
-        every { preferencesDataStore.defaultRadiusMeters } returns flowOf(500)
-        every { preferencesDataStore.gradualVolumeDefault } returns flowOf(true)
-        every { preferencesDataStore.vibrationDefault } returns flowOf(true)
         coEvery { reverseGeocoder.reverseGeocode(any(), any()) } returns "Av. Paulista, 1000"
         coEvery { alarmRepository.upsert(any()) } returns 1L
         coEvery { alarmRepository.deleteById(any()) } returns Unit
@@ -77,7 +71,6 @@ class AlarmEditorViewModelTest {
     ): AlarmEditorViewModel {
         return AlarmEditorViewModel(
             alarmRepository = alarmRepository,
-            preferencesDataStore = preferencesDataStore,
             reverseGeocoder = reverseGeocoder,
             locationServiceController = locationServiceController,
             scheduleAlarmManager = scheduleAlarmManager,
@@ -89,11 +82,7 @@ class AlarmEditorViewModelTest {
     }
 
     @Test
-    fun `openFor Create loads DataStore defaults and falls back to Sao Paulo when location is unavailable`() = runTest {
-        every { preferencesDataStore.defaultRadiusMeters } returns flowOf(500)
-        every { preferencesDataStore.gradualVolumeDefault } returns flowOf(false)
-        every { preferencesDataStore.vibrationDefault } returns flowOf(true)
-
+    fun `openFor Create loads default values and falls back to Sao Paulo when location is unavailable`() = runTest {
         val viewModel = createViewModel(hasPermission = false, lastKnownLocation = null)
         viewModel.openFor(EditorTarget.Create)
         advanceUntilIdle()
@@ -101,7 +90,7 @@ class AlarmEditorViewModelTest {
         val state = viewModel.uiState.value
         assertNull(state.alarmId)
         assertEquals(500, state.radiusMeters)
-        assertFalse(state.gradualVolume)
+        assertTrue(state.gradualVolume)
         assertTrue(state.vibrationEnabled)
         assertEquals(AlarmEditorUiState.DEFAULT_LATITUDE, state.latitude, 0.0001)
         assertEquals(AlarmEditorUiState.DEFAULT_LONGITUDE, state.longitude, 0.0001)
@@ -249,6 +238,7 @@ class AlarmEditorViewModelTest {
     fun `onSaveClick trims fields, sets isEnabled true on create, and prevents duplicate concurrent saves`() = runTest {
         val upsertGate = CompletableDeferred<Long>()
         coEvery { alarmRepository.upsert(any()) } coAnswers { upsertGate.await() }
+        coEvery { alarmRepository.hasEnabledAlarms() } returns true
 
         val viewModel = createViewModel()
         viewModel.openFor(EditorTarget.Create)
@@ -361,7 +351,6 @@ class AlarmEditorViewModelTest {
         )
         val viewModel = AlarmEditorViewModel(
             alarmRepository = alarmRepository,
-            preferencesDataStore = preferencesDataStore,
             reverseGeocoder = geocoder,
             locationServiceController = locationServiceController,
             scheduleAlarmManager = scheduleAlarmManager,
@@ -536,6 +525,7 @@ class AlarmEditorViewModelTest {
     @Test
     fun `onSaveClick inside schedule window arms immediately, starts monitoring, and schedules with persisted ID`() = runTest {
         coEvery { alarmRepository.upsert(any()) } returns 42L
+        coEvery { alarmRepository.hasEnabledAlarms() } returns true
         val tuesday0800 = ZonedDateTime.of(2026, 12, 29, 8, 0, 0, 0, ZoneId.of("America/Sao_Paulo"))
         val viewModel = createViewModel(clock = { tuesday0800 })
         viewModel.openFor(EditorTarget.Create)

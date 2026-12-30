@@ -143,19 +143,18 @@ class AlarmRepositoryImplTest {
 
     @Test
     fun `upsert rejects blank label and does not call dao`() = runTest {
-        assertThrows(IllegalArgumentException::class.java) {
-            kotlinx.coroutines.runBlocking {
-                repository.upsert(
-                    LocationAlarm(
-                        label = "   \t\n  ",
-                        address = "Av. Paulista",
-                        latitude = -23.56,
-                        longitude = -46.65,
-                        radiusMeters = 500,
-                    ),
-                )
-            }
+        val result = runCatching {
+            repository.upsert(
+                LocationAlarm(
+                    label = "   \t\n  ",
+                    address = "Av. Paulista",
+                    latitude = -23.56,
+                    longitude = -46.65,
+                    radiusMeters = 500,
+                ),
+            )
         }
+        assert(result.exceptionOrNull() is IllegalArgumentException)
         coVerify(exactly = 0) { alarmDao.upsert(any()) }
     }
 
@@ -192,37 +191,5 @@ class AlarmRepositoryImplTest {
         every { alarmDao.observeAllAlarms() } returns flowOf(listOf(entitySlot.captured))
         val mapped = repository.observeAlarms().first().single()
         assertEquals(domainAlarm, mapped)
-    }
-
-    @Test
-    fun `armBySchedule disarmIfArmedBySchedule and getScheduledAlarms delegate to dao`() = runTest {
-        val scheduledEntity = AlarmEntity(
-            id = 11L,
-            label = "Trabalho",
-            address = "Av. Paulista",
-            latitude = -23.56,
-            longitude = -46.65,
-            radiusMeters = 500,
-            scheduleEnabled = true,
-            scheduleDaysMask = 31,
-            scheduleStartMinutes = 420,
-            scheduleEndMinutes = 540,
-            armedBySchedule = true,
-        )
-        coEvery { alarmDao.getScheduledAlarms() } returns listOf(scheduledEntity)
-
-        repository.armBySchedule(11L)
-        repository.disarmIfArmedBySchedule(11L)
-        repository.setEnabled(11L, false)
-        repository.disableAll()
-        val scheduled = repository.getScheduledAlarms()
-
-        coVerify { alarmDao.armBySchedule(11L) }
-        coVerify { alarmDao.disarmIfArmedBySchedule(11L) }
-        coVerify { alarmDao.setEnabled(11L, false) }
-        coVerify { alarmDao.disableAll() }
-        assertEquals(1, scheduled.size)
-        assertEquals(11L, scheduled.single().id)
-        assertEquals(true, scheduled.single().armedBySchedule)
     }
 }

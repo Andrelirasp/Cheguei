@@ -212,7 +212,6 @@ class UpdateRepositoryTest {
         val verified = states.last() as UpdateDownloadState.Verified
         assertEquals("cheguei-update.apk", verified.apkFile.name)
         assertTrue(verified.apkFile.exists())
-        assertEquals(verified.apkFile, repo.getVerifiedCachedApk())
     }
 
     @Test

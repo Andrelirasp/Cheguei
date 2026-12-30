@@ -1,12 +1,9 @@
 package dev.carloslira.cheguei.ui.trigger
 
-import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
 import dev.carloslira.cheguei.domain.model.TriggerMode
-import dev.carloslira.cheguei.domain.schedule.ScheduleDays
-import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
 import dev.carloslira.cheguei.service.AlarmAudioController
 import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.service.MonitorStateHolder
@@ -30,8 +27,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlarmTriggerViewModelTest {
@@ -42,7 +37,6 @@ class AlarmTriggerViewModelTest {
     private lateinit var monitoringNotificationHelper: MonitoringNotificationHelper
     private lateinit var locationServiceController: LocationServiceController
     private lateinit var monitorStateHolder: MonitorStateHolder
-    private lateinit var preferencesDataStore: PreferencesDataStore
     private lateinit var alarmsFlow: MutableStateFlow<List<LocationAlarm>>
 
     @Before
@@ -54,10 +48,12 @@ class AlarmTriggerViewModelTest {
         monitoringNotificationHelper = mockk(relaxed = true)
         locationServiceController = mockk(relaxed = true)
         monitorStateHolder = MonitorStateHolder()
-        preferencesDataStore = mockk(relaxed = true)
 
         every { alarmRepository.observeAlarms() } returns alarmsFlow
         coEvery { alarmRepository.setEnabled(any(), any()) } returns Unit
+        coEvery { alarmRepository.hasEnabledAlarms() } answers {
+            alarmsFlow.value.any { it.isEnabled }
+        }
     }
 
     @After
@@ -65,17 +61,12 @@ class AlarmTriggerViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(
-        clock: () -> ZonedDateTime = { ZonedDateTime.now() },
-    ) = AlarmTriggerViewModel(
+    private fun createViewModel() = AlarmTriggerViewModel(
         alarmRepository = alarmRepository,
         alarmAudioController = alarmAudioController,
         monitoringNotificationHelper = monitoringNotificationHelper,
         locationServiceController = locationServiceController,
         monitorStateHolder = monitorStateHolder,
-        preferencesDataStore = preferencesDataStore,
-        scheduleWindowCalculator = ScheduleWindowCalculator(),
-        clock = clock,
     )
 
     private fun sampleAlarm(id: Long, label: String, isEnabled: Boolean) = LocationAlarm(
@@ -221,39 +212,5 @@ class AlarmTriggerViewModelTest {
         verify(exactly = 1) { monitoringNotificationHelper.cancelArrivalNotification(10L) }
         coVerify(exactly = 1) { alarmRepository.setEnabled(10L, false) }
         assertTrue(viewModel.isDismissed.value)
-    }
-
-    @Test
-    fun `dismissAlarm records suppression for active scheduled alarm`() = runTest {
-        val zone = ZoneId.of("America/Sao_Paulo")
-        val now = ZonedDateTime.of(2026, 12, 28, 7, 30, 0, 0, zone)
-        val expectedWindowStart = ZonedDateTime.of(2026, 12, 28, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
-        val scheduledAlarm = sampleAlarm(id = 10L, label = "Estação Sé", isEnabled = true).copy(
-            scheduleEnabled = true,
-            scheduleDaysMask = ScheduleDays.WEEKDAYS_MASK,
-            scheduleStartMinutes = 7 * 60,
-            scheduleEndMinutes = 9 * 60,
-        )
-        coEvery { alarmRepository.getById(10L) } returns scheduledAlarm
-        val viewModel = createViewModel(clock = { now })
-
-        viewModel.dismissAlarm(10L)
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) { alarmRepository.setEnabled(10L, false) }
-        coVerify(exactly = 1) { preferencesDataStore.setScheduleSuppressedWindowStart(10L, expectedWindowStart) }
-    }
-
-    @Test
-    fun `dismissAlarm does not record suppression for non-scheduled alarm`() = runTest {
-        val nonScheduledAlarm = sampleAlarm(id = 10L, label = "Estação Sé", isEnabled = true)
-        coEvery { alarmRepository.getById(10L) } returns nonScheduledAlarm
-        val viewModel = createViewModel()
-
-        viewModel.dismissAlarm(10L)
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) { alarmRepository.setEnabled(10L, false) }
-        coVerify(exactly = 0) { preferencesDataStore.setScheduleSuppressedWindowStart(any(), any()) }
     }
 }

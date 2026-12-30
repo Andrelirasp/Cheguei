@@ -68,19 +68,19 @@ class MockRouteSimulatorTest {
 
     @Test
     fun `isValidCoordinate validates finite bounds and rejects NaN, Infinity, and out-of-range values`() {
-        assertTrue(MockRouteSimulator.isValidCoordinate(0.0, 0.0))
-        assertTrue(MockRouteSimulator.isValidCoordinate(-23.5505, -46.6333))
-        assertTrue(MockRouteSimulator.isValidCoordinate(90.0, 180.0))
-        assertTrue(MockRouteSimulator.isValidCoordinate(-90.0, -180.0))
+        assertTrue(GeoUtils.isValidCoordinate(0.0, 0.0))
+        assertTrue(GeoUtils.isValidCoordinate(-23.5505, -46.6333))
+        assertTrue(GeoUtils.isValidCoordinate(90.0, 180.0))
+        assertTrue(GeoUtils.isValidCoordinate(-90.0, -180.0))
 
-        assertFalse(MockRouteSimulator.isValidCoordinate(Double.NaN, 0.0))
-        assertFalse(MockRouteSimulator.isValidCoordinate(0.0, Double.NaN))
-        assertFalse(MockRouteSimulator.isValidCoordinate(Double.POSITIVE_INFINITY, 0.0))
-        assertFalse(MockRouteSimulator.isValidCoordinate(0.0, Double.NEGATIVE_INFINITY))
-        assertFalse(MockRouteSimulator.isValidCoordinate(90.1, 0.0))
-        assertFalse(MockRouteSimulator.isValidCoordinate(-90.1, 0.0))
-        assertFalse(MockRouteSimulator.isValidCoordinate(0.0, 180.1))
-        assertFalse(MockRouteSimulator.isValidCoordinate(0.0, -180.1))
+        assertFalse(GeoUtils.isValidCoordinate(Double.NaN, 0.0))
+        assertFalse(GeoUtils.isValidCoordinate(0.0, Double.NaN))
+        assertFalse(GeoUtils.isValidCoordinate(Double.POSITIVE_INFINITY, 0.0))
+        assertFalse(GeoUtils.isValidCoordinate(0.0, Double.NEGATIVE_INFINITY))
+        assertFalse(GeoUtils.isValidCoordinate(90.1, 0.0))
+        assertFalse(GeoUtils.isValidCoordinate(-90.1, 0.0))
+        assertFalse(GeoUtils.isValidCoordinate(0.0, 180.1))
+        assertFalse(GeoUtils.isValidCoordinate(0.0, -180.1))
     }
 
     @Test

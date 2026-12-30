@@ -129,14 +129,6 @@ class HomeViewModelTest {
     )
 
     @Test
-    fun `formatDistance formats meters below 1000 and km at or above 1000 without telemetry symbols`() {
-        assertEquals("450 m", formatDistance(450f))
-        assertEquals("1.4 km", formatDistance(1420f))
-        assertFalse(formatDistance(450f).contains("±"))
-        assertFalse(formatDistance(1420f).contains("±"))
-    }
-
-    @Test
     fun `uiState passes through active-first alarms and defaults isWeakSignal to false when Idle`() = runTest {
         val activeAlarm = sampleAlarm(id = 2L, label = "Trabalho", isEnabled = true)
         val inactiveAlarm = sampleAlarm(id = 1L, label = "Casa", isEnabled = false)
@@ -236,10 +228,7 @@ class HomeViewModelTest {
 
     @Test
     fun `onToggleAlarm delegates to repository setEnabled and syncs LocationServiceController`() = runTest {
-        alarmsFlow.value = listOf(
-            sampleAlarm(id = 42L, label = "Trabalho", isEnabled = true),
-            sampleAlarm(id = 7L, label = "Casa", isEnabled = false),
-        )
+        coEvery { alarmRepository.hasEnabledAlarms() } returnsMany listOf(true, false)
         val viewModel = createViewModel()
 
         viewModel.onToggleAlarm(id = 42L, enabled = true)
