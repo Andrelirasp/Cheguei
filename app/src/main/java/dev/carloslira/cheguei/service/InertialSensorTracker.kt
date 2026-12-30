@@ -5,6 +5,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Handler
+import android.os.Looper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
@@ -17,6 +19,7 @@ import javax.inject.Inject
 class InertialSensorTracker internal constructor(
     private val sensorManager: SensorManager?,
     private val azimuthExtractor: (FloatArray) -> Double? = ::extractAzimuthDegrees,
+    private val mainHandler: Handler? = null,
 ) {
 
     @Inject
@@ -25,6 +28,7 @@ class InertialSensorTracker internal constructor(
     ) : this(
         sensorManager = context.getSystemService(SensorManager::class.java),
         azimuthExtractor = ::extractAzimuthDegrees,
+        mainHandler = Handler(Looper.getMainLooper()),
     )
 
     private var isRunning: Boolean = false
@@ -66,20 +70,40 @@ class InertialSensorTracker internal constructor(
         isRunning = true
 
         if (linearAccelSensor != null) {
-            manager.registerListener(
-                sensorListener,
-                linearAccelSensor,
-                SAMPLING_PERIOD_US,
-                MAX_REPORT_LATENCY_US,
-            )
+            if (mainHandler != null) {
+                manager.registerListener(
+                    sensorListener,
+                    linearAccelSensor,
+                    SAMPLING_PERIOD_US,
+                    MAX_REPORT_LATENCY_US,
+                    mainHandler,
+                )
+            } else {
+                manager.registerListener(
+                    sensorListener,
+                    linearAccelSensor,
+                    SAMPLING_PERIOD_US,
+                    MAX_REPORT_LATENCY_US,
+                )
+            }
         }
         if (rotationSensor != null) {
-            manager.registerListener(
-                sensorListener,
-                rotationSensor,
-                SAMPLING_PERIOD_US,
-                MAX_REPORT_LATENCY_US,
-            )
+            if (mainHandler != null) {
+                manager.registerListener(
+                    sensorListener,
+                    rotationSensor,
+                    SAMPLING_PERIOD_US,
+                    MAX_REPORT_LATENCY_US,
+                    mainHandler,
+                )
+            } else {
+                manager.registerListener(
+                    sensorListener,
+                    rotationSensor,
+                    SAMPLING_PERIOD_US,
+                    MAX_REPORT_LATENCY_US,
+                )
+            }
         }
     }
 
