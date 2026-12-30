@@ -31,8 +31,8 @@
 
 ### 🚧 v2.0 Túneis & Resiliência (In Progress)
 
-- [x] **Phase 9: ScheduleReceiver Hardening** - Explicit multi-alarm END audio stop and retroactive mid-window boot/time-change arming (completed 2026-12-29)
-- [ ] **Phase 10: Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety** - Velocity-anchored DR estimator with ZUPT, monotonic uncertainty, and DR-safe trigger gating
+- [ ] **Phase 9: ScheduleReceiver Hardening** - Explicit multi-alarm END audio stop and retroactive mid-window boot/time-change arming
+- [x] **Phase 10: Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety** - Velocity-anchored DR estimator with ZUPT, monotonic uncertainty, and DR-safe trigger gating (completed 2026-12-29)
 - [ ] **Phase 11: Inertial Sensor Tracker, Service Integration & Tunnel UX** - Lazy SensorManager tracker, LocationMonitorService integration, calm Portuguese tunnel copy, and debug GPS-gap simulation
 
 ## Phase Details
@@ -46,10 +46,10 @@
   2. When `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, or `MY_PACKAGE_REPLACED` fires while inside an active schedule window, eligible `scheduleEnabled` alarms are retroactively armed via `armBySchedule()` (`armedBySchedule = true`).
   3. On Android 14+ when background foreground-service start is blocked during retroactive arming, the user receives the high-priority tap-to-start notification fallback.
   4. Alarms that were manually stopped or dismissed during the current window are preserved and not unexpectedly re-armed on reboot or time-change broadcasts.
-**Plans**: 1/1 plans complete
+**Plans**: 1 plan
 
 Plans:
-- [x] 09-01-PLAN.md — Harden ScheduleReceiver for multi-alarm END audio stop (SCHED-03) and retroactive mid-window arming with manual-stop preservation (SCHED-04)
+- [ ] 09-01-PLAN.md — Harden ScheduleReceiver for multi-alarm END audio stop (SCHED-03) and retroactive mid-window arming with manual-stop preservation (SCHED-04)
 
 ### Phase 10: Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety
 **Goal**: The pure-Kotlin location domain accurately extrapolates movement through GPS blackouts with bounded uncertainty and protects against false triggers or tunnel-exit rejections.
@@ -59,10 +59,10 @@ Plans:
   1. `DeadReckoningEstimator` extrapolates position from the last valid GPS speed and bearing (`GeoUtils.bearingDegrees` / `GeoUtils.destinationPoint`), applies ZUPT clamping when stationary via `TYPE_LINEAR_ACCELERATION` variance, grows uncertainty monotonically, and enforces hard bounds (`<= 120s` / `<= 2000m`).
   2. `TriggerValidator` isolates real GPS fixes from synthetic dead-reckoning fixes (`isEstimated = true`), blocks `TriggerMode.EXIT` during dead-reckoning, and gates `TriggerMode.ENTER` on `estimatedAccuracy <= 0.4 * radiusMeters` with 3 consecutive hits aligned to perimeter polling cadence.
   3. Upon exiting a tunnel and receiving a real GPS fix, `TriggerValidator` recovers cleanly without falsely rejecting the post-tunnel position jump as a `> 50 m/s` speed-jump glitch.
-**Plans**: 1 plan
+**Plans**: 1/1 plans complete
 
 Plans:
-- [ ] 10-01-PLAN.md — Pure-Kotlin DeadReckoningEstimator + GeoUtils spherical math (LOC-V2-01) and DR-safe TriggerValidator isolation (LOC-V2-02)
+- [x] 10-01-PLAN.md — Pure-Kotlin DeadReckoningEstimator + GeoUtils spherical math (LOC-V2-01) and DR-safe TriggerValidator isolation (LOC-V2-02)
 
 ### Phase 11: Inertial Sensor Tracker, Service Integration & Tunnel UX
 **Goal**: Background monitoring seamlessly engages lazy inertial dead-reckoning during tunnels, keeps the user informed with calm Portuguese status copy, and supports GPS-gap testing in debug builds.
@@ -81,6 +81,6 @@ Plans:
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
-| 9. ScheduleReceiver Hardening | v2.0 | 1/1 | Complete    | 2026-12-29 |
-| 10. Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety | v2.0 | 0/1 | Not started | - |
+| 9. ScheduleReceiver Hardening | v2.0 | 0/TBD | Not started | - |
+| 10. Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety | v2.0 | 1/1 | Complete    | 2026-12-29 |
 | 11. Inertial Sensor Tracker, Service Integration & Tunnel UX | v2.0 | 0/TBD | Not started | - |
