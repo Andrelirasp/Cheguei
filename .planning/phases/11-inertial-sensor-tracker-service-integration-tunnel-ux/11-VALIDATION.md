@@ -1,7 +1,7 @@
 ---
 phase: 11
 slug: inertial-sensor-tracker-service-integration-tunnel-ux
-status: draft
+status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: 2026-12-30
@@ -38,9 +38,9 @@ created: 2026-12-30
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 11-01-01 | 01 | 1 | LOC-V2-03, LOC-V2-04 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.InertialSensorTrackerTest" --tests "dev.carloslira.cheguei.service.MonitoringNotificationHelperTest" --tests "dev.carloslira.cheguei.ui.home.HomeViewModelTest"` | ✅ | ⬜ pending |
-| 11-01-02 | 01 | 1 | LOC-V2-03 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.*"` | ✅ | ⬜ pending |
-| 11-01-03 | 01 | 1 | LOC-V2-04 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` | ✅ | ⬜ pending |
+| 11-01-01 | 01 | 1 | LOC-V2-03, LOC-V2-04 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.InertialSensorTrackerTest" --tests "dev.carloslira.cheguei.service.MonitoringNotificationHelperTest" --tests "dev.carloslira.cheguei.ui.home.HomeViewModelTest"` | ✅ | ✅ green |
+| 11-01-02 | 01 | 1 | LOC-V2-03 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.*"` | ✅ | ✅ green |
+| 11-01-03 | 01 | 1 | LOC-V2-04 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -70,4 +70,4 @@ Existing infrastructure covers all Phase 11 test needs; `InertialSensorTrackerTe
 - [x] Feedback latency < 20s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated
