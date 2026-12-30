@@ -1,0 +1,1 @@
+{"content":"BOOT_COMPLETED/TIME_CHANGED receivers must handle Direct Boot, PendingIntent flag parity, and retroactive window-arming; ScheduleReceiver END in multi-alarm setups must explicitly stop AlarmAudioController when stopping a triggered alarm.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-12-30T02:38:54.126Z","ttl":86400000,"kind":"web"}

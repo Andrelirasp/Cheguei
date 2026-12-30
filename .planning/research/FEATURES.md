@@ -1,120 +1,118 @@
-# Feature Research: Cheguei v1.1 (Fones, Agenda, Auto-Update & Release)
+# Feature Research
 
-**Domain:** Offline-first Android commuter location alarm utility (v1.1 incremental milestone)
-**Researched:** 2026-12-29
-**Confidence:** MEDIUM (verified against official Android platform docs & FOSS distribution patterns via web search)
+**Domain:** Commuter Location Alarm — Tunnel/Subway Dead-Reckoning (`LOC-V2-01`) & Schedule Receiver Hardening (`SCHED-03`)
+**Researched:** 2026-12-30
+**Confidence:** HIGH (grounded in existing codebase + Android `SensorManager` / navigation dead-reckoning patterns)
 
 ## Feature Landscape
 
 ### Table Stakes (Users Expect These)
 
-Features users assume exist for `AUDIO-01`, `SCHED-01`, `UPD-01`, and `REL-01`. Missing any of these makes the feature feel broken or unsafe on a daily commute.
+Features users assume exist when an alarm claims tunnel/subway resilience and reliable scheduled windows. Missing these = product feels broken or causes missed/false alarms.
 
-| Feature | ID | Why Expected | Complexity | Notes |
-|---------|----|--------------|------------|-------|
-| **Headphone-only routing toggle per alarm** | `AUDIO-01` | Commuters on quiet trains/buses only want audio in their earbuds; speaker-only users want normal alarms | LOW | Add `headphoneOnly: Boolean` to `LocationAlarm` / `AlarmEntity` + toggle chip in `AlarmEditorSheet`. |
-| **Wired + Bluetooth (A2DP / BLE Audio) detection** | `AUDIO-01` | Modern commuters use TWS Bluetooth earbuds, USB-C DACs, or 3.5mm jacks interchangeably | MEDIUM | Query `AudioManager.getDevices(GET_DEVICES_OUTPUTS)` for `TYPE_WIRED_HEADSET`, `TYPE_WIRED_HEADPHONES`, `TYPE_USB_HEADSET`, `TYPE_BLUETOOTH_A2DP`, `TYPE_BLE_HEADSET`; route via `MediaPlayer.setPreferredDevice()` (API 28+). |
-| **Automatic speaker fallback on disconnect** | `AUDIO-01` | Earbuds die or fall out mid-nap; silent failure = missed stop | MEDIUM | Register `AudioDeviceCallback` in `AlarmAudioController` during playback. If all headphone outputs disconnect, call `setPreferredDevice(null)` (and fall back to speaker + vibration) so the user still wakes up. |
-| **Weekday & time-window picker** | `SCHED-01` | Commutes happen on predictable days (e.g., Seg–Sex, 07:00–09:00) | MEDIUM | Store `scheduleDaysMask: Int` (bitmask Mon–Sun), `scheduleStartMinutes: Int?`, `scheduleEndMinutes: Int?`, `scheduleEnabled: Boolean` in `AlarmEntity` (Room migration 1→2). Humanized UI in `AlarmEditorSheet` ("Dias e horário"). |
-| **Automatic arm & disarm at window boundaries** | `SCHED-01` | Users expect scheduled alarms to start/stop monitoring without opening the app | HIGH | `AlarmManager.setExactAndAllowWhileIdle()` (with `SCHEDULE_EXACT_ALARM` check on API 31+) grants the Android 12–14+ background exemption to call `startForegroundService(LocationMonitorService)`. Disarm boundary stops monitoring if the alarm was armed by schedule. |
-| **Reboot schedule restoration** | `SCHED-01` | `AlarmManager` alarms are wiped on device reboot; phone restarts overnight would break morning commutes | LOW | `BOOT_COMPLETED` `BroadcastReceiver` reschedules all enabled `scheduleEnabled` alarms from Room. |
-| **24h-throttled GitHub Releases check + manual check** | `UPD-01` | Sideloaded APK users need a way to get fixes without Play Store, without spamming network on every launch | LOW | Query `https://api.github.com/repos/{owner}/{repo}/releases/latest`, compare `tag_name` semver vs `BuildConfig.VERSION_NAME`, persist `lastUpdateCheckMillis` in `PreferencesDataStore` (max 1x/24h automatic), plus manual *"Verificar atualizações"* button. |
-| **In-app APK download with progress & SHA-256 verification** | `UPD-01` | Users won't trust or wait blindly for an opaque download; corrupted APKs fail to parse | MEDIUM | Stream `.apk` to `context.cacheDir/updates/`, expose download progress `StateFlow`, verify SHA-256 against release `checksum.txt` asset before prompting install. |
-| **Android 8+ install permission & `FileProvider` handoff** | `UPD-01` | Android blocks `ACTION_VIEW` APK installs unless `REQUEST_INSTALL_PACKAGES` + `FileProvider` are handled | MEDIUM | Check `packageManager.canRequestPackageInstalls()`; if false, explain calmly and route to `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES`. Launch installer via `FileProvider.getUriForFile()` with `FLAG_GRANT_READ_URI_PERMISSION`. |
-| **Fixed release keystore outside Git** | `REL-01` | Android rejects in-place APK updates (`UPD-01`) if the signing certificate changes between builds | LOW | Configure `signingConfigs.release` in `app/build.gradle.kts` reading `keystore.properties` (gitignored) pointing to an external `.jks` file. |
-| **Reproducible local release & `checksum.txt` publish script** | `REL-01` | Guarantees every GitHub Release has both the signed APK and matching SHA-256 asset expected by `UPD-01` | LOW | Local shell script running `./gradlew assembleRelease`, `sha256sum`, and `gh release create` with both artifacts attached. |
+| Feature | Why Expected | Complexity | Notes |
+|---------|--------------|------------|-------|
+| **Automatic GPS-loss handover to Dead-Reckoning (DR)** | Commuters cannot manually toggle "tunnel mode" before entering a subway or tunnel. | MEDIUM | Triggered in `LocationMonitorService` when no valid GPS fix arrives within a short gap (e.g., 10–15s) after a moving fix (`speed >= 2 m/s`). Anchors on `lastValidLocation` (lat/lng, bearing, speed). |
+| **Last-known velocity + heading extrapolation** | Position must continue advancing along the commuter's travel vector rather than freezing at the tunnel entrance. | MEDIUM | Uses `Location.speed` (with fallback to delta between last 2 GPS fixes) and `Location.bearing` to project position updates on a periodic tick (e.g., every 2–3s) while underground. |
+| **Uncertainty / confidence decay over time** | Inertial & constant-velocity estimates degrade rapidly; pretending an estimate is exact after 5 minutes underground causes false triggers. | MEDIUM | `estimatedAccuracyMeters` starts at `lastFix.accuracyMeters` and grows monotonically with elapsed DR time and distance (e.g., linear + drift term). Feeds directly into `TriggerValidator` accuracy gate. |
+| **Hard DR horizon (TTL) & calm weak-signal fallback** | After 2–4 minutes without GPS or Zero-Velocity updates, extrapolation is pure guesswork. | LOW | Cap DR active window (e.g., 180s or max ~2.5 km) or when `estimatedAccuracyMeters` exceeds ceiling. Once expired, stop advancing position and surface existing `isWeakSignal = true` state (`MonitorState.Monitoring`). |
+| **Clean GPS recovery handoff (no false speed-jump rejection)** | On tunnel exit, real GPS often jumps relative to DR position and has initial multipath noise. | MEDIUM | Keep `lastAcceptedGpsFix` separate from DR-synthesized fixes in `TriggerValidator`. On first real GPS return, compute plausibility speed against `lastAcceptedGpsFix` over total tunnel `dt` (not against DR position), then snap and clear DR state. |
+| **Anti-false-trigger guard for `EXIT` & low-confidence `ENTER`** | Extrapolating a user *out* of an `EXIT` radius while GPS is lost in a garage/tunnel is a classic false alarm. | LOW | Never trigger `TriggerMode.EXIT` from DR-only fixes. For `TriggerMode.ENTER`, require `estimatedAccuracyMeters <= alarm.radiusMeters * 0.4f` (stricter than GPS's `0.5f`) and valid DR TTL. |
+| **Multi-alarm `ScheduleTransitionType.END` explicit audio stop (`SCHED-03`)** | If Alarm A is ringing when its schedule window ends while Alarm B is still active, Alarm A must stop ringing immediately. | LOW | In `ScheduleReceiver.disarmAndClearTriggerIfNeeded(alarmId)`, explicitly call `alarmAudioController.stop()` (and dismiss `AlarmTriggerActivity` if active for `alarmId`) even when `hasActive == true` for other alarms. |
+| **Mid-window retroactive arming on boot / time change (`SCHED-03`)** | If the phone reboots or crosses a timezone/clock change while inside an alarm's scheduled window, the alarm must still arm. | LOW | In `ScheduleReceiver.handleRescheduleAll()`, when `insideWindow && !alarm.isEnabled`, call `alarmRepository.armBySchedule(alarm.id)` and attempt `tryStartMonitoringFromSchedule()` (or show Android 14+ tap-to-start notification). |
 
 ### Differentiators (Competitive Advantage)
 
-Features that align with Cheguei's calm, humanized commuter design and zero-backend philosophy.
+Features that align with Cheguei's Core Value (*"absolute reliability on arrival without battery drain or false triggers"* and *"humanized commuter design"*).
 
-| Feature | ID | Value Proposition | Complexity | Notes |
-|---------|----|-------------------|------------|-------|
-| **Clear "Fones conectados / Fallback no alto-falante" reassurance copy** | `AUDIO-01` | Eliminates social anxiety on public transit ("Will this blast the train?") without technical audio jargon | LOW | In `AlarmEditorSheet`, show live headphone status subtitle when toggling `headphoneOnly` (e.g., *"Tocará só nos fones; se desconectar, usa o alto-falante"*). |
-| **Gentle speaker fallback ramp** | `AUDIO-01` | If earbuds disconnect while asleep, preserves Cheguei's 6s fade-in (`AlarmAudioController`) instead of a jarring full-volume blast | LOW | Reuse existing `AlarmAudioController` fade-in curve when `setPreferredDevice(null)` triggers on disconnect. |
-| **Humanized schedule presets & inline Home summary** | `SCHED-01` | Avoids robotic cron/table UIs; commuters pick *"Seg a Sex"* or *"Todo dia"* in one tap | LOW | Quick-select chips (*Seg–Sex*, *Fins de semana*) in `AlarmEditorSheet` and compact subtitle on `HomeScreen` (e.g., *"Seg–Sex · 07:00–09:00"*). |
-| **Manual override & one-tap skip respect** | `SCHED-01` | If user manually stops monitoring during an active window (*"Parar monitoramento"*), the schedule does not immediately re-arm and fight them | MEDIUM | Track `manuallyDisarmedUntilMillis` or `armedBySchedule` flag so user intent always wins over automation. |
-| **Zero-nag calm update banner** | `UPD-01` | Never blocks the user from arming an alarm when they are rushing onto a bus | LOW | Non-blocking card/pill on `HomeScreen` (*"Nova versão v1.1.0 disponível"*) with dismiss/later option; never a forced modal on startup. |
+| Feature | Value Proposition | Complexity | Notes |
+|---------|-------------------|------------|-------|
+| **Zero-Velocity Update (ZVU) via accelerometer variance** | Subways and buses stop at intermediate stations and traffic lights. Without ZVU, constant-velocity DR overshoots the destination and fires 1–2 stations early. | MEDIUM | Sample `Sensor.TYPE_LINEAR_ACCELERATION` (or `TYPE_ACCELEROMETER` high-pass) at `SENSOR_DELAY_NORMAL` / `GAME` only during active DR. When acceleration variance drops below stationary threshold for >3s, damp/zero DR velocity until motion resumes. |
+| **Magnetometer-free heading delta (`TYPE_GAME_ROTATION_VECTOR`)** | Standard compass (`TYPE_ROTATION_VECTOR` / magnetometer) goes haywire inside steel subway cars and near third-rail/overhead power lines. | MEDIUM | Use `Sensor.TYPE_GAME_ROTATION_VECTOR` (gyro + accel only, no magnetometer) to track *relative* yaw changes from the tunnel-entry GPS bearing—handles curved tunnels without steel-induced compass spin. |
+| **Calm humanized tunnel status in notification & Home** | Replaces technical jargon (`±142m DR covariance`) with reassuring commuter copy (*"Estimando trajeto (sem GPS)"*). | LOW | Add `isDeadReckoning: Boolean = false` (or `SignalStatus` enum: `GOOD`, `DEAD_RECKONING`, `WEAK`) to `MonitorState.Monitoring` so `MonitoringNotificationHelper` and `HomeScreen` show calm status without raw numbers. |
+| **Battery-conscious sensor lifecycle** | Registering `SensorManager` listeners 100% of the time drains battery. | LOW | Register inertial sensors *only* when DR engages (GPS gap > threshold) and unregister immediately upon GPS recovery or service stop. |
 
 ### Anti-Features (Commonly Requested, Often Problematic)
 
-Features that seem appealing on paper but undermine reliability, calm UX, or Cheguei's zero-backend / sideload-first architecture.
+Features that seem appealing for tunnel navigation but create high complexity, battery drain, or false-positive risks without helping Cheguei's offline-first commuter scope.
 
-| Feature | Why Requested | Why Problematic | Alternative |
-|---------|---------------|-----------------|-------------|
-| **Silent-only failure when headphones disconnect** | "I strictly never want speaker noise in public" | If Bluetooth earbuds run out of battery or fall out while sleeping, a silent alarm guarantees a missed stop—violating Cheguei's Core Value | Automatic fallback to speaker (with existing 6s fade-in) + vibration (`AUDIO-01`). |
-| **`WorkManager` for scheduled alarm arming** | Avoids `SCHEDULE_EXACT_ALARM` permission | `WorkManager` has a minimum 15-minute periodicity and defers execution during Doze mode; commuters would miss their morning window start | `AlarmManager.setExactAndAllowWhileIdle()` with exact-alarm permission check + `BootReceiver`. |
-| **Auto-downloading APKs in background on app launch** | "Feels seamless like Play Store" | Wastes mobile data on a commuter's train ride and fills `cacheDir` without consent | Check lightweight JSON metadata only (max 1x/24h), then download APK only on explicit user tap. |
-| **Google Play `REQUEST_INSTALL_PACKAGES` submission** | "Put the self-updater on Play Store too" | Google Play policy strictly prohibits `REQUEST_INSTALL_PACKAGES` for self-updating utility apps and rejects builds | Keep `UPD-01` + `REL-01` scoped to direct GitHub Releases sideload distribution (or separate flavor if Play Store is ever targeted). |
-| **Shizuku / Root silent install integration** | Bypasses Android's system package installer confirmation sheet | Adds brittle third-party IPC dependencies and security surface for minimal gain in a personal/portfolio app | Standard `FileProvider` + `Intent.ACTION_VIEW` system installer prompt. |
-| **Calendar / holiday API sync for schedules** | "Skip national holidays automatically" | Adds `READ_CALENDAR` permission or external API dependencies, violating offline-first & minimal-permission principles | Simple 1-tap toggle or manual disarm when off work. |
-| **Committing `.jks` keystore or passwords to Git** | "Convenient for CI/CD" | Exposes signing identity publicly on GitHub, allowing anyone to sign malicious updates that pass `UPD-01` signature checks | Keep `.jks` and `keystore.properties` strictly outside Git (`REL-01`). |
+| Anti-Feature | Why Requested | Why Problematic | Alternative |
+|--------------|---------------|-----------------|-------------|
+| **Double-integration of raw accelerometer for position** | Sounds like "true inertial navigation" ($\Delta s = \iint a \, dt^2$). | Smartphone MEMS accelerometers have bias/noise that causes quadratic position explosion within 5–10 seconds, guaranteeing false triggers. | Anchor velocity on `lastKnownGpsSpeed` + apply exponential/linear decay + ZVU stationary damping. |
+| **Offline rail/tunnel polyline map-matching** | Snapping DR position to subway tracks prevents lateral drift. | Requires bundling/updating city-specific transit geometry databases (GTFS/OSM), breaking Cheguei's zero-maintenance, worldwide, offline-first simplicity. | Use relative heading (`TYPE_GAME_ROTATION_VECTOR`) + bounded DR TTL + conservative `estimatedAccuracyMeters` growth. |
+| **Wi-Fi SSID / cell-tower station fingerprinting** | Can reset drift at known underground stations. | Requires crowd-sourced or pre-mapped station BSSID databases and extra permissions (`NEARBY_WIFI_DEVICES` / `ACCESS_WIFI_STATE`), plus breaks in new cities. | Pure kinematic + inertial ZVU DR with strict confidence ceiling. |
+| **Indefinite DR until arrival** | Users in 15-minute subways want the alarm to still fire underground. | After >3–4 minutes without GPS, cumulative error exceeds typical alarm radii (500m–1km), causing premature wake-ups or false confidence. | Cap DR at ~3 minutes; transition cleanly to `isWeakSignal = true` so the user is warned if signal never returns. |
+| **Unconditional re-arming after manual user dismissal (`SCHED-03`)** | Naive mid-window boot check might re-arm an alarm the user already dismissed earlier in the same window. | Waking a commuter twice in one trip after they slid to dismiss is frustrating. | Track `lastDismissedWindowStart` (or only retroactively arm if `!alarm.isEnabled` and not dismissed in current window), or document clear behavior for `armedBySchedule`. |
 
 ## Feature Dependencies
 
 ```
-[REL-01: Fixed Keystore + gh release + checksum.txt]
-    └──enables──> [UPD-01: GitHub Releases Auto-Update + SHA-256 + FileProvider]
+[GPS Loss Detection (LocationMonitorService)]
+    └──requires──> [Last Valid Fix Anchor (speed, bearing, accuracy)]
+                       └──enhances──> [Kinematic Dead-Reckoning Tick]
+                                          ├──enhances──> [ZVU Stationary Detection (SensorManager)]
+                                          ├──enhances──> [Relative Heading Delta (TYPE_GAME_ROTATION_VECTOR)]
+                                          └──requires──> [Confidence/Uncertainty Decay Model]
+                                                             └──requires──> [TriggerValidator DR Gate & GPS Handoff]
 
-[AUDIO-01: Headphone Routing + Fallback]
-    ├──extends──> [v1.0 AlarmAudioController]
-    └──extends──> [v1.0 LocationAlarm / AlarmEntity / AlarmEditorSheet]
+[MonitorState.Monitoring (SignalStatus / isDeadReckoning)]
+    └──requires──> [LocationMonitorService DR State]
 
-[SCHED-01: Recurring Weekday/Time-Window]
-    ├──requires──> [Room Migration v1→v2 (AlarmEntity + ChegueiDatabase)]
-    ├──extends──> [v1.0 LocationServiceController & LocationMonitorService]
-    └──extends──> [v1.0 AlarmEditorSheet & HomeScreen]
+[SCHED-03 Explicit Audio Stop]
+    └──requires──> [ScheduleReceiver.disarmAndClearTriggerIfNeeded -> AlarmAudioController.stop()]
 
-[UPD-01: In-App Auto-Update]
-    └──extends──> [v1.0 PreferencesDataStore & HomeScreen]
+[SCHED-03 Mid-Window Retroactive Arming]
+    └──requires──> [ScheduleWindowCalculator.isInsideWindow + AlarmRepository.armBySchedule]
 ```
 
 ### Dependency Notes
 
-- **`UPD-01` depends on `REL-01`:** Android's package installer refuses to update an installed APK if the new APK's signing certificate differs from the installed one, and `UPD-01`'s SHA-256 check depends on `REL-01` uploading a matching `checksum.txt` asset alongside the release `.apk`.
-- **`AUDIO-01` and `SCHED-01` share a Room schema migration:** Both add fields to `AlarmEntity` (`headphoneOnly`, `scheduleEnabled`, `scheduleDaysMask`, `scheduleStartMinutes`, `scheduleEndMinutes`). Combining them into a single clean Room `Migration(1, 2)` avoids redundant database version bumps.
-- **`SCHED-01` relies on v1.0 `LocationServiceController`:** Rather than duplicating `LocationMonitorService` start/stop logic, the `BroadcastReceiver` triggered by `AlarmManager` delegates to `LocationServiceController` (preserving the single `StateFlow` `MonitorStateHolder` truth).
-- **Android 12–14+ `SCHEDULE_EXACT_ALARM` constraint:** `SCHED-01` requires `AlarmManager.canScheduleExactAlarms()` verification + Just-in-Time `Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` prompt when the user enables a schedule, otherwise `startForegroundService()` from the background will throw `ForegroundServiceStartNotAllowedException`.
+- **`TriggerValidator` DR Gate & GPS Handoff requires separate GPS vs DR anchor:** `TriggerValidator.evaluate()` currently stores a single `lastAcceptedFix` and rejects fixes implying `> 50 m/s`. If DR feeds synthetic `LocationFix` objects into `evaluate()`, `lastAcceptedFix` must remain the last *real* GPS fix so tunnel-exit recovery doesn't get falsely rejected as a speed spike.
+- **`LocationMonitorService` owns sensor lifecycle:** `SensorManager` registration/unregistration must be tied to `LocationMonitorService`'s coroutine scope and `onDestroy()` / `ACTION_STOP_MONITORING` to guarantee zero sensor leaks.
+- **`SCHED-03` Explicit Audio Stop depends on `AlarmAudioController` + `AlarmTriggerActivity` coordination:** Stopping `AlarmAudioController` inside `ScheduleReceiver` silences the speaker/headphones, and resetting `MonitorStateHolder` (already observed by `AlarmTriggerActivity`) closes the lock-screen UI if `AlarmTriggerActivity` finishes on non-`Triggered` state.
 
-## Milestone v1.1 Definition
+## MVP Definition (v2.0 Scope)
 
-### Include in v1.1
+### Must-Have for v2.0 Launch
 
-- [x] **`AUDIO-01`:** Per-alarm `headphoneOnly` toggle, `AudioManager.getDevices()` + `MediaPlayer.setPreferredDevice()` (API 28+), and `AudioDeviceCallback` automatic speaker fallback.
-- [x] **`SCHED-01`:** Weekday bitmask + start/end time window in `AlarmEditorSheet`, `AlarmManager.setExactAndAllowWhileIdle()` arm/disarm scheduling, `BOOT_COMPLETED` restoration, and manual-override respect.
-- [x] **`UPD-01`:** GitHub `releases/latest` check (24h `PreferencesDataStore` throttle + manual button), streaming download to `cacheDir`, SHA-256 verification, `canRequestPackageInstalls()` flow, and `FileProvider` install.
-- [x] **`REL-01`:** External `.jks` signing config (`keystore.properties` gitignored) + local publish script (`./gradlew assembleRelease` + `sha256sum` + `gh release create`).
+- [x] **Existing v1.x foundation** — `LocationMonitorService`, `PollingPolicy`, `TriggerValidator`, `AlarmAudioController`, `ScheduleReceiver`
+- [ ] **DR Kinematics + Confidence Decay (`LOC-V2-01`)** — GPS-gap detection (>12s), velocity/bearing projection, linear/quadratic uncertainty growth, and 180s TTL cap.
+- [ ] **Inertial ZVU + Relative Heading (`LOC-V2-01`)** — `TYPE_LINEAR_ACCELERATION` stationary detection + `TYPE_GAME_ROTATION_VECTOR` yaw delta, registered only during DR.
+- [ ] **DR-Safe `TriggerValidator` & GPS Recovery (`LOC-V2-01`)** — Stricter DR `ENTER` accuracy gate, `EXIT` suppression during DR, and clean real-GPS snap on tunnel exit.
+- [ ] **Calm DR UI State (`LOC-V2-01`)** — `MonitorState.Monitoring` & notification copy distinguishing active estimation from weak/lost signal.
+- [ ] **Multi-alarm `END` audio stop (`SCHED-03`)** — Explicit `AlarmAudioController.stop()` in `ScheduleReceiver.disarmAndClearTriggerIfNeeded()`.
+- [ ] **Mid-window boot/time-change arming (`SCHED-03`)** — Retroactive `armBySchedule` in `ScheduleReceiver.handleRescheduleAll()` when `insideWindow && !alarm.isEnabled`.
 
-### Defer to v2+
+### Defer / Future Consideration (v2.1+)
 
-- **Dead-reckoning / tunnel trajectory estimation (`LOC-V2-01`):** Already deferred in `PROJECT.md`; requires inertial sensor calibration.
-- **Multi-stop / chained transfer alarms:** High UI & state-machine complexity; single-destination alarms cover primary commute use cases.
-- **Time failsafe backup timer:** Useful edge case, but adds extra configuration clutter to `AlarmEditorSheet` — evaluate after v1.1 daily commute feedback.
+- **User-configurable DR sensitivity / "Modo Metrô" toggle** — Defer unless real-world testing shows commuters need to opt out of DR; automatic activation is cleaner.
+- **Barometer (`TYPE_PRESSURE`) underground detection** — Useful signal for subway entry, but many budget Android devices lack barometers; not needed for v2.0.
 
 ## Feature Prioritization Matrix
 
 | Feature | User Value | Implementation Cost | Priority |
 |---------|------------|---------------------|----------|
-| `REL-01` Fixed keystore + publish script | HIGH (enables safe upgrades) | LOW | P1 |
-| `AUDIO-01` Headphone-only routing + fallback | HIGH (core commuter pain point) | MEDIUM | P1 |
-| `SCHED-01` Weekday/time-window auto-arm/disarm | HIGH (eliminates daily manual arming) | HIGH | P1 |
-| `UPD-01` GitHub Releases in-app updater | MEDIUM (convenience for sideloaders) | MEDIUM | P1 |
+| `SCHED-03` Multi-alarm `END` explicit audio stop | HIGH | LOW | P1 |
+| `SCHED-03` Mid-window boot/time-change retroactive arming | HIGH | LOW | P1 |
+| `LOC-V2-01` Kinematic DR + uncertainty decay + TTL | HIGH | MEDIUM | P1 |
+| `LOC-V2-01` DR-safe `TriggerValidator` & GPS exit handoff | HIGH | MEDIUM | P1 |
+| `LOC-V2-01` Inertial ZVU (stop detection at stations) | HIGH | MEDIUM | P1 |
+| `LOC-V2-01` `TYPE_GAME_ROTATION_VECTOR` relative heading | MEDIUM | MEDIUM | P2 |
+| `LOC-V2-01` Calm DR notification/Home copy | MEDIUM | LOW | P2 |
 
 ## Competitor Feature Analysis
 
-| Feature | Generic Geofence Apps (e.g., *DestMate*, *LocReminder*) | FOSS Sideload Updaters (e.g., *Obtainium*) | Cheguei v1.1 Approach |
-|---------|---------------------------------------------------------|--------------------------------------------|-----------------------|
-| **Headphone Audio Routing** | Rare; most blast speaker or rely on system media volume | N/A | Explicit per-alarm `headphoneOnly` toggle + `setPreferredDevice()` + `AudioDeviceCallback` speaker fallback with 6s fade-in. |
-| **Commute Scheduling** | Often absent or buried in complex rule builders | N/A | Simple weekday chips + start/end time window in `AlarmEditorSheet`, backed by exact `AlarmManager` + `BOOT_COMPLETED`. |
-| **Self-Updating** | Play Store only (ads/IAPs) | Full external meta-manager with regex asset rules & optional Shizuku | Lightweight built-in GitHub `releases/latest` check (24h throttle), SHA-256 verification, and calm non-blocking Home banner. |
+| Feature | Google Maps / Waze | Transit / Moovit | Cheguei (v2.0 Approach) |
+|---------|--------------------|------------------|-------------------------|
+| **Tunnel DR** | Sensor fusion + map-matching to road/tunnel vector | Schedule/GTFS-realtime stop prediction | Offline kinematic + inertial ZVU + `GAME_ROTATION_VECTOR` (zero map/GTFS data) |
+| **Confidence Decay** | Expanding blue accuracy halo; snaps to exit portal | Falls back to scheduled timetable | Monotonic `estimatedAccuracyMeters` growth + 180s TTL -> calm weak-signal fallback |
+| **False-Trigger Prevention** | Road-snapped turn-by-turn constraints | Station-level stop confirmation | `EXIT` blocked in DR; `ENTER` gated by `estimatedAccuracyMeters <= 0.4 * radius`; 2-hit GPS recovery |
 
 ## Sources
 
-- Android Developers: `AudioManager.getDevices()`, `AudioDeviceCallback`, `MediaPlayer.setPreferredDevice()` (API 28+ routing) — verified via WebSearch (MEDIUM confidence)
-- Android Developers: Background Foreground Service start restrictions & `SCHEDULE_EXACT_ALARM` exemption on Android 12–14+ — verified via WebSearch (MEDIUM confidence)
-- Android Developers & FOSS Sideloading Patterns: `FileProvider`, `REQUEST_INSTALL_PACKAGES`, `canRequestPackageInstalls()`, SHA-256 verification, and GitHub Releases updater UX — verified via WebSearch (MEDIUM confidence)
-- Commuter location-alarm UX patterns (*Don't Miss the Stop*, *DestMate*, *LocReminder*) — verified via WebSearch (MEDIUM confidence)
+- Existing Cheguei codebase: `LocationMonitorService.kt`, `TriggerValidator.kt`, `MonitorState.kt`, `ScheduleReceiver.kt`
+- Domain research: Mobile navigation tunnel dead-reckoning (Kalman/uncertainty decay, post-tunnel multipath handoff) and Android `SensorManager` DR/ZVU patterns (`TYPE_GAME_ROTATION_VECTOR` vs magnetometer interference in subways)
 
 ---
-*Feature research for: Cheguei v1.1 (AUDIO-01, SCHED-01, UPD-01, REL-01)*
-*Researched: 2026-12-29*
+*Feature research for: Cheguei v2.0 (LOC-V2-01 & SCHED-03)*
+*Researched: 2026-12-30*

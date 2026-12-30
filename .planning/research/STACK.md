@@ -1,84 +1,52 @@
-# Stack Research — Milestone v1.1 (AUDIO-01, SCHED-01, UPD-01, REL-01)
+# Stack Research — v2.0 Túneis & Resiliência
 
-**Domain:** Android Kotlin/Compose location alarm — headphone audio routing, recurring scheduling, GitHub Releases self-update, and signed local release publishing
-**Researched:** 2026-12-29
-**Confidence:** MEDIUM (verified against Android SDK API 26–36, Context7 Room docs, and existing `app/build.gradle.kts` / `gradle/libs.versions.toml`)
+**Domain:** Android Offline-First Commuter Location Alarm (Inertial Dead-Reckoning & Schedule Hardening)  
+**Researched:** 2026-12-30  
+**Confidence:** MEDIUM (verified against Android Developers SDK docs via Context7 & WebSearch for API 26–36)
 
-## Executive Decision: Zero New Gradle Dependencies
-
-Milestone v1.1 requires **zero new third-party libraries** in `gradle/libs.versions.toml`. Every capability for `AUDIO-01`, `SCHED-01`, `UPD-01`, and `REL-01` is covered by the Android platform SDK (API 26–36), existing AndroidX libraries (`core-ktx:1.18.0`, `room:2.8.5`, `datastore-preferences:1.3.0`), AGP `9.1.1`, and the `gh` CLI. Avoiding OkHttp/Retrofit/WorkManager/kotlinx-serialization keeps APK size minimal, eliminates dependency surface, and avoids unnecessary background-execution complexity.
+> **Scope Note:** This document covers **only** the stack additions and Android SDK APIs required for v2.0 (`LOC-V2-01` tunnel/subway dead-reckoning and `SCHED-03` `ScheduleReceiver` hardening). The existing validated stack (`AGP 9.1.1`, `Kotlin 2.2.10`, `KSP 2.3.16`, `Compose BOM 2026.03.01`, `Hilt 2.61`, `Room 2.8.5`, `DataStore 1.3.0`, `MapLibre 13.7.1`, `Play Services Location 21.4.0`) remains unchanged. **Zero new Gradle dependencies and zero new Android permissions are required.**
 
 ---
 
-## Recommended Stack by Feature
+## Recommended Stack
 
-### 1. `AUDIO-01` — Headphone-Only Audio Routing & Speaker Fallback
+### Core Technologies (Android SDK — Zero External Dependencies)
 
-| API / Component | Availability | Purpose | Why Recommended | Confidence |
-|-----------------|--------------|---------|-----------------|------------|
-| `android.media.AudioManager` (`getDevices(GET_DEVICES_OUTPUTS)`) | API 23+ (minSdk 26) | Enumerate connected output sinks | Standard platform API to detect wired headsets (`TYPE_WIRED_HEADSET`, `TYPE_WIRED_HEADPHONES`), USB (`TYPE_USB_HEADSET`, API 26+), Bluetooth A2DP (`TYPE_BLUETOOTH_A2DP`), and BLE Audio (`TYPE_BLE_HEADSET`, API 31+). | MEDIUM |
-| `android.media.AudioDeviceCallback` | API 23+ (minSdk 26) | Live connect/disconnect listener | Registers via `registerAudioDeviceCallback(callback, handler)` so `AlarmAudioController` immediately detects headphone unplug/Bluetooth disconnect during playback and clears routing (`setPreferredDevice(null)`) to fall back to the built-in speaker. | MEDIUM |
-| `MediaPlayer.setPreferredDevice(AudioDeviceInfo?)` (`AudioRouting`) | API 24+ (minSdk 26) | Force playback to headphone sink | By default, `AudioAttributes.USAGE_ALARM` plays through **both** speaker and headphones. Calling `mediaPlayer.setPreferredDevice(headphoneDevice)` restricts alarm audio to the selected headphone device; passing `null` restores default speaker routing. | MEDIUM |
+| Technology | API Level / Version | Purpose | Why Recommended |
+|------------|---------------------|---------|-----------------|
+| **`SensorManager` + `Sensor.TYPE_GAME_ROTATION_VECTOR`** | Android SDK (API 18+, safe on `minSdk 26`–`36`) | Relative heading / yaw delta tracking during GPS loss | Fuses accelerometer + gyroscope **without magnetometer**. Subway tunnels and trains contain heavy steel structures and high-voltage traction rails that corrupt magnetometer readings; `TYPE_GAME_ROTATION_VECTOR` is immune to magnetic interference and tracks turns relative to the last valid GPS bearing. |
+| **`Sensor.TYPE_LINEAR_ACCELERATION`** | Android SDK (API 9+, safe on `minSdk 26`–`36`) | Gravity-free 3-axis acceleration ($m/s^2$) for motion & station-stop detection (ZUPT) | Isolates linear vehicle acceleration/deceleration from gravity. Enables a Zero-Velocity Update (ZUPT) heuristic to detect when a train/bus is stopped at a station or moving at steady speed, preventing runaway distance extrapolation while stationary. |
+| **`SensorManager.getRotationMatrixFromVector()` & `getOrientation()`** | Android SDK (API 9+, safe on `minSdk 26`–`36`) | Quaternion/rotation-vector to Azimuth/Pitch/Roll conversion | Built-in static helpers in `android.hardware.SensorManager` that convert `TYPE_GAME_ROTATION_VECTOR` events into a 3×3 rotation matrix and extract azimuth (yaw) angle in radians without third-party matrix libraries. |
+| **Pure-Kotlin Dead-Reckoning Math (`domain/location/`)** | Kotlin `2.2.10` (stdlib `kotlin.math`) | Velocity anchoring, heading-delta integration, spherical forward projection, and drift capping | Keeping the dead-reckoning estimator as pure Kotlin in `domain/location/` (decoupled from `SensorEvent`) makes it 100% deterministic and testable on the JVM with existing `JUnit 4` + `MockK` + `kotlinx-coroutines-test`. |
 
-**Integration note for `AlarmAudioController.kt`:**
-- Cheguei's v1.0 `AlarmAudioController` currently has a `RingtoneManager.getRingtone` fallback (`4101c97` for HyperOS/MIUI `SecurityException` on restricted alarm URIs). Note that `android.media.Ringtone` does **not** implement `AudioRouting.setPreferredDevice()`.
-- For `AUDIO-01`, `MediaPlayer` (with `AudioAttributes.USAGE_ALARM` + `CONTENT_TYPE_SONIFICATION`) is the primary path for `setPreferredDevice(...)`; if `MediaPlayer` falls back to `Ringtone`, headphone-only isolation cannot be guaranteed on that OEM fallback unless a bundled `res/raw/` alarm tone is played via `MediaPlayer` (no `SecurityException` because it is an app-internal raw resource).
+### Supporting APIs & Fallbacks
 
----
+| API / Component | API Level / Version | Purpose | When to Use |
+|-----------------|---------------------|---------|-------------|
+| **`Sensor.TYPE_ROTATION_VECTOR`** | Android SDK (API 9+) | Magnetometer-fused orientation fallback | Use **only** when `sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)` returns `null` (budget devices lacking a hardware gyroscope). |
+| **`SensorManager.SENSOR_DELAY_UI` / `SENSOR_DELAY_NORMAL`** | Android SDK (API 3+) | Low-power sensor sampling (~15–20 Hz or ~5 Hz) | Always for tunnel monitoring. Keeps sampling well below the 200 Hz threshold so `HIGH_SAMPLING_RATE_SENSORS` is never needed and battery impact stays minimal. |
+| **`Location.getSpeed()` & `Location.getBearing()`** | Android SDK (API 1+) | Initial velocity and heading anchor at tunnel entry | Captured from `FusedLocationProviderClient` fixes (`hasSpeed()`, `hasBearing()`) or computed from the last two accepted `LocationFix` points before GPS signal loss. |
+| **`SystemClock.elapsedRealtimeNanos()`** | Android SDK (API 17+) | Monotonic time delta ($\Delta t$) for dead-reckoning & drift caps | Matches `TriggerValidator` and `LocationFix.elapsedRealtimeNanos`; immune to wall-clock (`TIME_SET` / `TIMEZONE_CHANGED`) jumps. |
+| **`SCHED-03` Existing APIs (`AlarmManager`, `AlarmAudioController`, `ScheduleWindowCalculator`)** | Android SDK (API 26–36) | Multi-alarm `END` audio stop & retroactive mid-window arming | No new libraries needed. `ScheduleReceiver` already injects `AlarmAudioController`, `AlarmRepository`, `ScheduleWindowCalculator`, and `LocationServiceController`. |
 
-### 2. `SCHED-01` — Recurring Weekday/Time-Window Scheduling & Room Migration
+### Development & Testing Tools (Already in `libs.versions.toml`)
 
-| API / Component | Availability | Purpose | Why Recommended | Confidence |
-|-----------------|--------------|---------|-----------------|------------|
-| `android.app.AlarmManager` (`setExactAndAllowWhileIdle` / `setWindow`) | API 23+ (minSdk 26) | Trigger schedule start/end windows | Fires at exact commute window boundaries even in Doze mode. `WorkManager` is unsuitable because it enforces a 15-minute minimum periodic interval and defers under App Standby. | MEDIUM |
-| `SCHEDULE_EXACT_ALARM` + `canScheduleExactAlarms()` | API 31+ / 33+ | Exact alarm permission guard | On Android 13+ (API 33+), `SCHEDULE_EXACT_ALARM` is denied by default on fresh installs. Always check `alarmManager.canScheduleExactAlarms()` before calling `setExactAndAllowWhileIdle()`, and fall back to `setAndAllowWhileIdle()` or prompt `Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` if denied. | MEDIUM |
-| `RECEIVE_BOOT_COMPLETED` + `BroadcastReceiver` | API 26–36 | Reschedule after device reboot | `AlarmManager` clears all pending alarms on reboot. A `BootCompletedReceiver` (`android:exported="true"`) listening to `ACTION_BOOT_COMPLETED` re-registers active schedules from Room. | MEDIUM |
-| `androidx.room:room-runtime` (`2.8.5`) `@AutoMigration(from = 1, to = 2)` | Already installed | Persist schedule columns | `ChegueiDatabase` already has `exportSchema = true` and `app/build.gradle.kts` already sets `ksp { arg("room.schemaLocation", "$projectDir/schemas") }`. Adding nullable or `@ColumnInfo(defaultValue = ...)` schedule fields to `AlarmEntity` supports clean `@AutoMigration(from = 1, to = 2)` (or explicit `Migration(1, 2)`). | HIGH |
-| `java.time.DayOfWeek` / `LocalTime` / `ZonedDateTime` | API 26+ (minSdk 26) | Next-window calculation | `minSdk = 26` gives native `java.time` without core library desugaring. Store weekday bitmask (`Int`) + `startMinuteOfDay` / `endMinuteOfDay` (`Int`) in Room for simple, timezone-safe `ZonedDateTime` next-occurrence math. | HIGH |
-
-**Critical Android 14+ (`API 34–36`) Constraint for `SCHED-01`:**
-- Cheguei locks permissions to `ACCESS_FINE_LOCATION` + `FOREGROUND_SERVICE_LOCATION` (**no `ACCESS_BACKGROUND_LOCATION`**).
-- On Android 14+ (API 34+), calling `startForegroundService()` for `foregroundServiceType="location"` from a background `BroadcastReceiver` (such as an `AlarmManager` trigger while the screen is off) throws `SecurityException` unless `ACCESS_BACKGROUND_LOCATION` is held or the app has a foreground/user-initiated state.
-- **Recommended pattern:** When the start-window `BroadcastReceiver` fires in the background on API 34+ without `ACCESS_BACKGROUND_LOCATION`, mark the alarm armed in Room and post a high-priority notification (*"Horário do trajeto — toque para iniciar monitoramento"*) whose `PendingIntent` launches `MainActivity` / starts `LocationMonitorService` upon user tap (satisfying the While-In-Use location requirement). On window end, `BroadcastReceiver` can safely call `stopService()` from background with no restriction.
+| Tool | Version | Purpose | Notes |
+|------|---------|---------|-------|
+| **JUnit 4** | `4.13.2` | JVM unit tests for dead-reckoning estimator, drift caps, and `ScheduleReceiver` | Test ZUPT clamping, max-duration/max-distance caps, and multi-alarm `END` audio stop deterministically on JVM. |
+| **MockK** | `1.14.13` | Mocking `AlarmAudioController`, `AlarmRepository`, and sensor inputs | Already configured in `app/build.gradle.kts`. |
+| **Turbine + Coroutines Test** | `1.2.1` / `1.11.0` | Verifying `MonitorStateHolder` dead-reckoning state transitions | Already configured. |
 
 ---
 
-### 3. `UPD-01` — Lightweight GitHub Releases In-App Auto-Update
+## Installation
 
-| API / Component | Availability | Purpose | Why Recommended | Confidence |
-|-----------------|--------------|---------|-----------------|------------|
-| `java.net.HttpURLConnection` | JDK / Android stdlib | Fetch `releases/latest` JSON & stream APK | Zero-dependency HTTPS client. Handles GitHub Releases' HTTPS-to-HTTPS CDN redirects (`api.github.com` / `github.com` → `objects.githubusercontent.com`) and exposes `contentLengthLong` for download progress `Flow`. | HIGH |
-| `org.json.JSONObject` / `JSONArray` | Android stdlib | Parse GitHub Releases API JSON | Built into Android; trivial to extract `tag_name`, `body`, and `assets` (`name`, `browser_download_url`, `size`) without adding `kotlinx-serialization` or `Gson`. | HIGH |
-| `java.security.MessageDigest` (`"SHA-256"`) | JDK / Android stdlib | Verify downloaded APK integrity | Streams downloaded APK bytes in `cacheDir` against the release's `checksum.txt` / `.sha256` asset before triggering install. | HIGH |
-| `androidx.datastore:datastore-preferences` (`1.3.0`) | Already installed | 24h update-check throttle | Store `last_update_check_epoch_ms` in existing `PreferencesDataStore` to enforce max 1x/24h automatic check while allowing manual bypass. | HIGH |
-| `androidx.core.content.FileProvider` (`core-ktx:1.18.0`) | Already installed | Share APK via `content://` URI | Required on API 24+ (throws `FileUriExposedException` on `file://`). Configure `<cache-path name="updates" path="updates/" />` in `res/xml/file_paths.xml` with authority `${applicationId}.fileprovider`. | MEDIUM |
-| `REQUEST_INSTALL_PACKAGES` + `canRequestPackageInstalls()` + `Intent(ACTION_VIEW)` | API 26–36 | Prompt system package installer | Check `packageManager.canRequestPackageInstalls()`. If false, launch `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` (`package:${packageName}`). If true, fire `Intent(Intent.ACTION_VIEW)` with `application/vnd.android.package-archive`, `FLAG_GRANT_READ_URI_PERMISSION`, and `FLAG_ACTIVITY_NEW_TASK`. (`ACTION_INSTALL_PACKAGE` was deprecated in API 29.) | MEDIUM |
+**No `libs.versions.toml` or `build.gradle.kts` changes are needed.** All v2.0 sensor APIs are part of the standard Android SDK (`compileSdk = 36`, `minSdk = 26`), and all math is pure Kotlin stdlib.
 
----
-
-### 4. `REL-01` — Fixed-Keystore Local Release Signing & Publishing
-
-| Tool / Config | Version | Purpose | Why Recommended | Confidence |
-|---------------|---------|---------|-----------------|------------|
-| AGP `signingConfigs` (Kotlin DSL) | AGP `9.1.1` | Deterministic release APK signing | Load `keystore.properties` from `rootProject.file(...)` (gitignored) into `signingConfigs.create("release")` and assign `signingConfig = signingConfigs.getByName("release")` in `buildTypes.release`. Guards against missing properties so CI/debug builds don't fail. | MEDIUM |
-| Keystore (`.jks` / `.keystore`) | `keytool` (JDK 17+) | Fixed signing identity | Stored outside Git (e.g., `~/.android/keystores/cheguei-release.jks`). Required so `UPD-01` in-app updates pass Android's signature-match check over previously installed APKs. | HIGH |
-| Local publish script (`scripts/release.sh`) | Bash + `sha256sum` + `gh` CLI | Build, checksum, and publish | Runs `./gradlew assembleRelease`, verifies APK exists, generates `checksum.txt` via `sha256sum`, and executes `gh release create v<version> app/build/outputs/apk/release/app-release.apk checksum.txt`. | HIGH |
-
----
-
-## Installation (`gradle/libs.versions.toml` & `app/build.gradle.kts`)
-
-**No new entries in `gradle/libs.versions.toml`.** Only configuration additions are needed:
-
-1. **`app/build.gradle.kts`:** Add `signingConfigs.create("release")` reading `keystore.properties` (outside Git) and assign `signingConfig = signingConfigs.getByName("release")` in `buildTypes.release`.
-2. **`.gitignore`:** Ensure `keystore.properties`, `*.jks`, and `*.keystore` are ignored.
-3. **`AndroidManifest.xml`:**
-   - `<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />`
-   - `<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />` (and/or `USE_EXACT_ALARM` — see What NOT to Use / Pitfalls)
-   - `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />`
-   - `<uses-permission android:name="android.permission.INTERNET" />` (verify already present for MapLibre tiles)
-   - `<provider android:name="androidx.core.content.FileProvider" ... />` + `res/xml/file_paths.xml`
-   - `<receiver android:name=".receiver.BootCompletedReceiver" android:exported="true">` + schedule trigger receivers.
+**No `AndroidManifest.xml` permission additions are needed:**
+- Do **NOT** add `ACTIVITY_RECOGNITION` (not using step sensors).
+- Do **NOT** add `HIGH_SAMPLING_RATE_SENSORS` (sampling at `SENSOR_DELAY_UI` / `SENSOR_DELAY_NORMAL`, far below 200 Hz).
+- Do **NOT** add `ACCESS_BACKGROUND_LOCATION` (locked out of scope).
 
 ---
 
@@ -86,10 +54,10 @@ Milestone v1.1 requires **zero new third-party libraries** in `gradle/libs.versi
 
 | Recommended | Alternative | When to Use Alternative |
 |-------------|-------------|-------------------------|
-| **`HttpURLConnection` + `org.json.JSONObject`** | OkHttp + Retrofit + `kotlinx-serialization` | Use OkHttp/Retrofit only if the app adds multiple authenticated REST endpoints, retries/interceptors, or complex nested DTOs. Overkill for 2 GitHub Releases requests. |
-| **`Intent(ACTION_VIEW)` + `FileProvider`** | `PackageInstaller.Session` API | Use `PackageInstaller.Session` only for split APKs (`.apks` / AAB) or silent enterprise/device-owner installs. For a single universal release APK, `ACTION_VIEW` is simpler and works uniformly across API 26–36. |
-| **`AlarmManager` (`setExactAndAllowWhileIdle`)** | `WorkManager` (`PeriodicWorkRequest`) | Use `WorkManager` for deferrable background sync (e.g., periodic update checks), not for exact commute alarm windows. |
-| **Room `@AutoMigration(from = 1, to = 2)`** | Manual `Migration(1, 2)` | Use manual `Migration(1, 2)` if transforming existing column data; `@AutoMigration` is cleaner for purely additive schedule columns with `@ColumnInfo(defaultValue = ...)`. |
+| **`Sensor.TYPE_GAME_ROTATION_VECTOR`** (gyro + accel, no magnetometer) | `Sensor.TYPE_ROTATION_VECTOR` or `FusedOrientationProviderClient` | Use `TYPE_ROTATION_VECTOR` only as a fallback when a device has no gyroscope (`TYPE_GAME_ROTATION_VECTOR == null`), or for outdoor compass headings away from steel/high-voltage rail infrastructure. |
+| **Velocity-anchored + `TYPE_LINEAR_ACCELERATION` ZUPT** (Vehicle/Transit DR) | `Sensor.TYPE_STEP_DETECTOR` / Pedestrian Dead Reckoning (PDR) | Use PDR only for walking navigation apps. Commuters on subways, trains, and buses are seated or standing still while moving at 30–80 km/h—step counting fails completely and requires `ACTIVITY_RECOGNITION` on API 29+. |
+| **Pure-Kotlin estimator in `domain/location/`** | Third-party math/Kalman libraries (e.g., Apache Commons Math, EJML) | Use a matrix library only for 6-DoF+ full-state EKF/SLAM. A 2D transit dead-reckoning model (speed, heading, ZUPT, synthetic uncertainty growth) needs ~50 lines of Kotlin `sin`/`cos` math with zero APK size bloat. |
+| **AOSP `SensorManager` APIs** | Commercial indoor positioning SDKs (Combain, IndoorAtlas) | Never for Cheguei—commercial SDKs require API keys, billing, or network calls, violating Cheguei's 100% free, offline-first constraints. |
 
 ---
 
@@ -97,35 +65,45 @@ Milestone v1.1 requires **zero new third-party libraries** in `gradle/libs.versi
 
 | Avoid | Why | Use Instead |
 |-------|-----|-------------|
-| **`Ringtone.play()` for headphone-only mode (`AUDIO-01`)** | `android.media.Ringtone` does not implement `AudioRouting.setPreferredDevice()`, so `USAGE_ALARM` leaks to the phone speaker. | `MediaPlayer` with `setPreferredDevice(AudioDeviceInfo)` + `AudioDeviceCallback` (and bundled `res/raw/` tone as fallback if system URI throws `SecurityException`). |
-| **`Intent.ACTION_INSTALL_PACKAGE` (`UPD-01`)** | Deprecated in Android 10 (API 29). | `Intent(Intent.ACTION_VIEW)` with `FileProvider` `content://` URI and `application/vnd.android.package-archive`. |
-| **`file://` URI in install `Intent` (`UPD-01`)** | Throws `FileUriExposedException` on API 24+. | `FileProvider.getUriForFile(...)` with `<cache-path>` in `res/xml/file_paths.xml`. |
-| **`WorkManager` for commute windows (`SCHED-01`)** | Minimum 15-minute period and OS-deferred execution under Doze; misses exact commute start times. | `AlarmManager` (`setExactAndAllowWhileIdle` with `setAndAllowWhileIdle` fallback) + `BOOT_COMPLETED` receiver. |
-| **Starting `foregroundServiceType="location"` directly from background receiver on API 34+ (`SCHED-01`)** | Throws `SecurityException` when `ACCESS_BACKGROUND_LOCATION` is not granted (Cheguei locks out `ACCESS_BACKGROUND_LOCATION`). | Arm alarm in Room + post user-tappable notification (`PendingIntent` to foreground) to start `LocationMonitorService`. |
-| **Committing `keystore.properties` or `.jks` to Git (`REL-01`)** | Compromises app signing key and enables spoofed `UPD-01` updates. | Store `.jks` outside repo + gitignored `keystore.properties`. |
+| **`Sensor.TYPE_STEP_DETECTOR` / `TYPE_STEP_COUNTER`** | Requires runtime `ACTIVITY_RECOGNITION` permission on Android 10+ (API 29+) and does not measure train/bus motion when the user is seated or standing. | `TYPE_LINEAR_ACCELERATION` (motion/ZUPT) + last known GPS speed. |
+| **`SENSOR_DELAY_FASTEST` or >200 Hz sampling** | Triggers `SecurityException` on Android 12+ (API 31+) unless `HIGH_SAMPLING_RATE_SENSORS` is declared, wastes battery, and invites extra Google Play review scrutiny. | `SENSOR_DELAY_UI` (~15–20 Hz) or `SENSOR_DELAY_NORMAL` (~5 Hz) registered **only** while GPS signal is lost. |
+| **Primary reliance on `TYPE_MAGNETIC_FIELD` underground** | Subway tunnels, steel rails, and electric traction motors cause severe magnetic anomalies and erratic heading jumps. | `TYPE_GAME_ROTATION_VECTOR` relative heading delta anchored to the last valid GPS bearing. |
+| **Unbounded inertial integration ($p = \iint a \, dt^2$)** | Consumer MEMS accelerometers suffer quadratic drift within seconds, causing false alarm triggers far from the destination. | Anchor on last known GPS speed, apply ZUPT on deceleration/stops, grow synthetic `accuracyMeters` with time/distance so `TriggerValidator`'s `accuracy <= radiusMeters / 2f` naturally blocks low-confidence triggers, and enforce hard time/distance caps. |
+
+---
+
+## Stack Patterns by Variant
+
+**If the device has a gyroscope (`TYPE_GAME_ROTATION_VECTOR != null`):**
+- Register `TYPE_GAME_ROTATION_VECTOR` + `TYPE_LINEAR_ACCELERATION` at `SENSOR_DELAY_UI` only when `LocationMonitorService` enters weak/lost GPS state.
+- Compute relative yaw delta from tunnel-entry orientation and apply it to the last valid GPS bearing.
+
+**If the device lacks a gyroscope (`TYPE_GAME_ROTATION_VECTOR == null`):**
+- Fall back to `TYPE_ROTATION_VECTOR` if available, or hold the last valid GPS bearing with higher synthetic uncertainty growth (conservative drift cap).
+
+**If `ScheduleReceiver` receives `END` or `BOOT_COMPLETED` / `TIME_CHANGED` (`SCHED-03`):**
+- On `END`: Explicitly call `alarmAudioController.stop()` when disarming an alarm even if other alarms remain active (preventing orphaned audio in multi-alarm scenarios).
+- On `BOOT_COMPLETED` / `TIME_CHANGED` / `TIMEZONE_CHANGED`: If `insideWindow && !alarm.isEnabled && !alarm.armedBySchedule`, retroactively arm the alarm (`armBySchedule`) and attempt `tryStartMonitoringFromSchedule()` (falling back to tap-to-start notification on Android 14+).
 
 ---
 
 ## Version Compatibility
 
-| Component A | Compatible With | Notes |
-|-------------|-----------------|-------|
-| **AGP `9.1.1`** | `signingConfigs.create("release")` Kotlin DSL | Standard AGP 9 public DSL; no `kotlin-android` or legacy APIs needed. |
-| **`minSdk = 26` / `targetSdk = 36`** | `AudioDeviceInfo` (`TYPE_USB_HEADSET` API 26+, `TYPE_BLE_HEADSET` API 31+) | Guard `TYPE_BLE_HEADSET` (and `TYPE_BLE_SPEAKER`) checks with `Build.VERSION.SDK_INT >= Build.VERSION_CODES.S` (API 31). |
-| **`targetSdk = 36`** | `SCHEDULE_EXACT_ALARM` (API 31+ / denied by default API 33+) | Always guard `setExactAndAllowWhileIdle()` with `Build.VERSION.SDK_INT < 31 || alarmManager.canScheduleExactAlarms()`. |
-| **`Room 2.8.5` + `KSP 2.3.16`** | `@AutoMigration(from = 1, to = 2)` | Requires `app/schemas/dev.carloslira.cheguei.data.local.ChegueiDatabase/1.json` (already exported) and `2.json` generated at compile time. |
+| Component | Compatibility (API 26–36) | Notes |
+|-----------|---------------------------|-------|
+| `Sensor.TYPE_GAME_ROTATION_VECTOR` | API 18–36 | Always check `getDefaultSensor(...) != null`; emulators and ultra-budget phones may omit a gyroscope. |
+| `Sensor.TYPE_LINEAR_ACCELERATION` | API 9–36 | Software/virtual sensor; available on virtually all API 26+ devices. Check `!= null` defensively. |
+| `SensorManager` sampling rates | API 26–36 | `SENSOR_DELAY_UI` / `SENSOR_DELAY_NORMAL` require no special permissions on Android 12–16 (API 31–36). Note: Android 12+ global sensor privacy toggle mutes sensors cleanly (no crash, just no events). |
+| `ScheduleReceiver` (`BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`) | API 26–36 | Already declared in `AndroidManifest.xml`. Retroactive FGS start from background receiver on Android 14+ (API 34–36) must use existing `tryStartMonitoringFromSchedule()` + tap-to-start notification fallback. |
 
 ---
 
 ## Sources
 
-- Context7 `/websites/developer_android_training_data-storage_room` — `@AutoMigration`, `exportSchema = true`, `room.schemaLocation` KSP setup (HIGH confidence)
-- Official Android Developers (`developer.android.com`) via WebSearch:
-  - `AudioManager.getDevices`, `AudioDeviceCallback`, `MediaPlayer.setPreferredDevice` (`AudioRouting`), `AudioDeviceInfo` API levels (MEDIUM confidence)
-  - `AlarmManager` exact alarm restrictions (`SCHEDULE_EXACT_ALARM` vs `USE_EXACT_ALARM`), Android 14/15/16 background `ForegroundService` `location` WIU restriction, `ACTION_BOOT_COMPLETED` (MEDIUM confidence)
-  - `FileProvider`, `REQUEST_INSTALL_PACKAGES`, `canRequestPackageInstalls()`, `Intent.ACTION_VIEW` APK installation (MEDIUM confidence)
-  - AGP Kotlin DSL `signingConfigs` with `keystore.properties` (MEDIUM confidence)
+- Context7 `/websites/developer_android` — `SensorManager.getRotationMatrixFromVector`, `SensorManager.getOrientation`, `Sensor.TYPE_GAME_ROTATION_VECTOR`, `Sensor.TYPE_LINEAR_ACCELERATION` (MEDIUM confidence, verified)
+- Android Developers via WebSearch (`developer.android.com`) — `ACTIVITY_RECOGNITION` requirement for `TYPE_STEP_DETECTOR`/`TYPE_STEP_COUNTER` on API 29+, `HIGH_SAMPLING_RATE_SENSORS` >200 Hz threshold on API 31+ (MEDIUM confidence, verified)
+- Mobile Dead-Reckoning & Transit Positioning literature via WebSearch — magnetometer distortion in subway tunnels, ZUPT (Zero-Velocity Update), last-known-speed anchoring, and drift-cap strategies (MEDIUM confidence, verified)
 
 ---
-*Stack research for: Cheguei v1.1 (AUDIO-01, SCHED-01, UPD-01, REL-01)*
-*Researched: 2026-12-29*
+*Stack research for: Cheguei v2.0 (LOC-V2-01 & SCHED-03)*  
+*Researched: 2026-12-30*

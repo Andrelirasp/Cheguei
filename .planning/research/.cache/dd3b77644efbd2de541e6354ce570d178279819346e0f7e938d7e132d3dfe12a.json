@@ -1,0 +1,1 @@
+{"content":"ForegroundService does not keep CPU awake when screen turns off; SensorManager requires either PARTIAL_WAKE_LOCK or hardware FIFO batching (maxReportLatencyUs) and wake-up sensors to avoid stalled callbacks or excessive battery drain.","source":"web","provider":"websearch","confidence":"MEDIUM","fetched_at":"2026-12-30T02:38:53.968Z","ttl":86400000,"kind":"web"}
