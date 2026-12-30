@@ -22,12 +22,16 @@ data class SimulatedStep(
     val accuracyMeters: Float,
     val resetValidator: Boolean,
     val delayAfterMs: Long,
+    val speedMps: Float = 0f,
+    val bearingDegrees: Double = 0.0,
 )
 
 object MockRouteSimulator {
 
     private const val DEFAULT_ACCURACY_METERS = 12f
     private const val STEP_DELAY_MS = 1_200L
+    const val TUNNEL_BLACKOUT_DELAY_MS = 14_000L
+    private const val TUNNEL_APPROACH_SPEED_MPS = 15f
     private val simulatorScope: CoroutineScope by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }
@@ -108,6 +112,63 @@ object MockRouteSimulator {
         }
     }
 
+    fun buildTunnelApproach(alarm: LocationAlarm): List<SimulatedStep> {
+        val accuracy = DEFAULT_ACCURACY_METERS.coerceAtMost((alarm.radiusMeters / 2f).coerceAtLeast(1f))
+        val arrivalLat = if (alarm.triggerMode == TriggerMode.ENTER) {
+            alarm.latitude
+        } else {
+            offsetNorthMeters(alarm.latitude, alarm.radiusMeters + 250.0)
+        }
+        val arrivalLatSecond = if (alarm.triggerMode == TriggerMode.ENTER) {
+            alarm.latitude
+        } else {
+            offsetNorthMeters(alarm.latitude, alarm.radiusMeters + 300.0)
+        }
+
+        return listOf(
+            SimulatedStep(
+                label = "1.5 km do destino (em movimento)",
+                latitude = offsetNorthMeters(alarm.latitude, 1_500.0),
+                longitude = alarm.longitude,
+                accuracyMeters = accuracy,
+                resetValidator = true,
+                delayAfterMs = STEP_DELAY_MS,
+                speedMps = TUNNEL_APPROACH_SPEED_MPS,
+                bearingDegrees = 180.0,
+            ),
+            SimulatedStep(
+                label = "Túnel sem GPS (14 s)",
+                latitude = offsetNorthMeters(alarm.latitude, 1_200.0),
+                longitude = alarm.longitude,
+                accuracyMeters = accuracy,
+                resetValidator = false,
+                delayAfterMs = TUNNEL_BLACKOUT_DELAY_MS,
+                speedMps = TUNNEL_APPROACH_SPEED_MPS,
+                bearingDegrees = 180.0,
+            ),
+            SimulatedStep(
+                label = "Saída do túnel (leitura 1/2)",
+                latitude = arrivalLat,
+                longitude = alarm.longitude,
+                accuracyMeters = accuracy,
+                resetValidator = false,
+                delayAfterMs = STEP_DELAY_MS,
+                speedMps = TUNNEL_APPROACH_SPEED_MPS,
+                bearingDegrees = 180.0,
+            ),
+            SimulatedStep(
+                label = "Saída do túnel (leitura 2/2)",
+                latitude = arrivalLatSecond,
+                longitude = alarm.longitude,
+                accuracyMeters = accuracy,
+                resetValidator = false,
+                delayAfterMs = 0L,
+                speedMps = TUNNEL_APPROACH_SPEED_MPS,
+                bearingDegrees = 180.0,
+            ),
+        )
+    }
+
     fun isValidCoordinate(lat: Double, lng: Double): Boolean =
         lat.isFinite() && lng.isFinite() && lat in -90.0..90.0 && lng in -180.0..180.0
 
@@ -117,6 +178,8 @@ object MockRouteSimulator {
         longitude: Double,
         accuracyMeters: Float = DEFAULT_ACCURACY_METERS,
         resetValidator: Boolean = false,
+        speedMps: Float = 0f,
+        bearingDegrees: Double = 0.0,
     ) {
         if (!BuildConfig.DEBUG) return
         if (!isValidCoordinate(latitude, longitude)) return
@@ -127,6 +190,12 @@ object MockRouteSimulator {
             putExtra(LocationMonitorService.EXTRA_LONGITUDE, longitude)
             putExtra(LocationMonitorService.EXTRA_ACCURACY, accuracyMeters)
             putExtra(LocationMonitorService.EXTRA_RESET_VALIDATOR, resetValidator)
+            if (speedMps > 0f && speedMps.isFinite()) {
+                putExtra(LocationMonitorService.EXTRA_SPEED_MPS, speedMps)
+            }
+            if (bearingDegrees.isFinite() && speedMps > 0f) {
+                putExtra(LocationMonitorService.EXTRA_BEARING_DEGREES, bearingDegrees)
+            }
         }
         ContextCompat.startForegroundService(context, intent)
     }
@@ -153,14 +222,59 @@ object MockRouteSimulator {
         }
     }
 
+    fun startTunnelSimulation(
+        context: Context,
+        alarm: LocationAlarm,
+        onStepProgress: (String) -> Unit,
+        onFinished: () -> Unit = {},
+    ) {
+        if (!BuildConfig.DEBUG) return
+        val appContext = context.applicationContext
+        activeSimulationJob?.cancel()
+        activeSimulationJob = simulatorScope.launch {
+            try {
+                runTunnelSimulation(
+                    context = appContext,
+                    alarm = alarm,
+                    onStepProgress = onStepProgress,
+                )
+            } finally {
+                onFinished()
+            }
+        }
+    }
+
     suspend fun runSteppedSimulation(
         context: Context,
         alarm: LocationAlarm,
         onStepProgress: (String) -> Unit,
     ) {
+        runSimulationSteps(
+            context = context,
+            steps = buildSteppedApproach(alarm),
+            onStepProgress = onStepProgress,
+        )
+    }
+
+    suspend fun runTunnelSimulation(
+        context: Context,
+        alarm: LocationAlarm,
+        onStepProgress: (String) -> Unit,
+    ) {
+        runSimulationSteps(
+            context = context,
+            steps = buildTunnelApproach(alarm),
+            onStepProgress = onStepProgress,
+        )
+    }
+
+    private suspend fun runSimulationSteps(
+        context: Context,
+        steps: List<SimulatedStep>,
+        onStepProgress: (String) -> Unit,
+    ) {
         if (!BuildConfig.DEBUG) return
         val appContext = context.applicationContext
-        val steps = buildSteppedApproach(alarm)
         for (step in steps) {
             onStepProgress(step.label)
             injectCoordinate(
@@ -169,6 +283,8 @@ object MockRouteSimulator {
                 longitude = step.longitude,
                 accuracyMeters = step.accuracyMeters,
                 resetValidator = step.resetValidator,
+                speedMps = step.speedMps,
+                bearingDegrees = step.bearingDegrees,
             )
             if (step.delayAfterMs > 0L) {
                 delay(step.delayAfterMs)

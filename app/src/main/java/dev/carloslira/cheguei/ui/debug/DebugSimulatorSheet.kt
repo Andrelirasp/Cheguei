@@ -128,6 +128,28 @@ fun DebugSimulatorSheet(
                     Text(text = stringResource(R.string.debug_simulator_run_stepped))
                 }
 
+                FilledTonalButton(
+                    onClick = {
+                        if (isSimulating) return@FilledTonalButton
+                        isSimulating = true
+                        MockRouteSimulator.startTunnelSimulation(
+                            context = context,
+                            alarm = selectedAlarm,
+                            onStepProgress = { progress ->
+                                stepProgress = progress
+                            },
+                            onFinished = {
+                                isSimulating = false
+                            },
+                        )
+                    },
+                    enabled = !isSimulating,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(text = stringResource(R.string.debug_simulator_run_tunnel))
+                }
+
                 stepProgress?.let { progress ->
                     Text(
                         text = progress,

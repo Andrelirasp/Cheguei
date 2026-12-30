@@ -83,6 +83,7 @@
     <string name="debug_simulator_title">Simulador de rota (Debug)</string>
     <string name="debug_simulator_no_active">Ative ao menos um alarme na Home para simular a rota.</string>
     <string name="debug_simulator_run_stepped">Simular aproximação em etapas</string>
+    <string name="debug_simulator_run_tunnel">Simular túnel (sem GPS)</string>
     <string name="debug_simulator_manual_title">Injeção manual de coordenada</string>
     <string name="debug_simulator_inject">Injetar coordenada</string>
     <string name="update_icon_cd">Verificar atualizações</string>

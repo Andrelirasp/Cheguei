@@ -82,4 +82,28 @@ class MockRouteSimulatorTest {
         assertFalse(MockRouteSimulator.isValidCoordinate(0.0, 180.1))
         assertFalse(MockRouteSimulator.isValidCoordinate(0.0, -180.1))
     }
+
+    @Test
+    fun `buildTunnelApproach includes moving velocity and a 14s GPS blackout before arrival`() {
+        val steps = MockRouteSimulator.buildTunnelApproach(baseAlarm)
+
+        assertEquals(4, steps.size)
+        val d0 = GeoUtils.distanceMeters(baseAlarm.latitude, baseAlarm.longitude, steps[0].latitude, steps[0].longitude)
+        val d1 = GeoUtils.distanceMeters(baseAlarm.latitude, baseAlarm.longitude, steps[1].latitude, steps[1].longitude)
+        val d2 = GeoUtils.distanceMeters(baseAlarm.latitude, baseAlarm.longitude, steps[2].latitude, steps[2].longitude)
+        val d3 = GeoUtils.distanceMeters(baseAlarm.latitude, baseAlarm.longitude, steps[3].latitude, steps[3].longitude)
+
+        assertTrue("Expected step 0 ~1500m, got $d0", d0 in 1450f..1550f)
+        assertTrue("Expected step 1 ~1200m, got $d1", d1 in 1150f..1250f)
+        assertTrue("Expected step 2 inside radius, got $d2", d2 <= baseAlarm.radiusMeters)
+        assertTrue("Expected step 3 inside radius, got $d3", d3 <= baseAlarm.radiusMeters)
+
+        assertTrue(steps[1].delayAfterMs >= 14_000L)
+        assertTrue(steps[1].speedMps > 0f)
+        assertEquals(180.0, steps[1].bearingDegrees, 1e-6)
+        assertTrue(steps[0].resetValidator)
+        assertFalse(steps[1].resetValidator)
+        assertFalse(steps[2].resetValidator)
+        assertFalse(steps[3].resetValidator)
+    }
 }
