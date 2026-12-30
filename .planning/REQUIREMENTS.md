@@ -10,8 +10,8 @@ Requirements for the v2.0 release. Each maps to roadmap phases.
 
 ### Schedule Hardening
 
-- [ ] **SCHED-03**: `ScheduleReceiver` explicitly stops `AlarmAudioController` on window `END` for a triggered `alarmId` even when other alarms remain enabled without `AlarmTriggerActivity` open.
-- [ ] **SCHED-04**: `ScheduleReceiver` retroactively arms `scheduleEnabled` alarms on `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, and `MY_PACKAGE_REPLACED` when already inside an active window (marking `armedBySchedule = true`, using the Android 14+ tap-to-start notification fallback if background FGS start is blocked, and respecting prior manual stops/dismissals).
+- [x] **SCHED-03**: `ScheduleReceiver` explicitly stops `AlarmAudioController` on window `END` for a triggered `alarmId` even when other alarms remain enabled without `AlarmTriggerActivity` open.
+- [x] **SCHED-04**: `ScheduleReceiver` retroactively arms `scheduleEnabled` alarms on `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, and `MY_PACKAGE_REPLACED` when already inside an active window (marking `armedBySchedule = true`, using the Android 14+ tap-to-start notification fallback if background FGS start is blocked, and respecting prior manual stops/dismissals).
 
 ### Tunnel & Subway Dead-Reckoning
 
@@ -40,8 +40,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SCHED-03 | Phase 9 | Pending |
-| SCHED-04 | Phase 9 | Pending |
+| SCHED-03 | Phase 9 | Complete |
+| SCHED-04 | Phase 9 | Complete |
 | LOC-V2-01 | Phase 10 | Pending |
 | LOC-V2-02 | Phase 10 | Pending |
 | LOC-V2-03 | Phase 11 | Pending |

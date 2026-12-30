@@ -1,33 +1,28 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.1 — Fone, Auto-Update & Agenda",
+  "milestone": "v2.0 — Túneis & Resiliência",
   "phases": [
     {
-      "number": "5",
-      "name": "Release Signing & Publish Foundation",
+      "number": "9",
+      "name": "ScheduleReceiver Hardening",
       "status": "complete"
     },
     {
-      "number": "6",
-      "name": "Schema Migration v1→v2 & Headphone Audio Routing",
-      "status": "complete"
+      "number": "10",
+      "name": "Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety",
+      "status": "pending"
     },
     {
-      "number": "7",
-      "name": "Recurring Commute Schedules",
-      "status": "complete"
-    },
-    {
-      "number": "8",
-      "name": "GitHub Releases In-App Auto-Update",
-      "status": "complete"
+      "number": "11",
+      "name": "Inertial Sensor Tracker, Service Integration & Tunnel UX",
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "/gsd-new-milestone",
-    "label": "Start a new milestone",
-    "reason": "All phases complete — start a new milestone"
+    "command": "/gsd-progress",
+    "label": "Show progress",
+    "reason": "Unsure of state — showing progress"
   },
-  "updated_at": "2026-12-30T02:09:32.456Z"
+  "updated_at": "2026-12-30T02:51:23.489Z"
 }
