@@ -102,4 +102,10 @@ Resume file: .planning/phases/07-recurring-commute-schedules/07-CONTEXT.md
 ## Operator Next Steps
 
 
-- Plan Phase 9 with /gsd-plan-phase 9
+- Validate Phase 11 in physical device with `/gsd-verify-work 11`
+
+## Deferred Verification
+
+| Phase | State | Resume |
+|-------|-------|--------|
+| 11 | verification_deferred_human | /gsd-verify-work 11 |

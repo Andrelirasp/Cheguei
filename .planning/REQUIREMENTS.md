@@ -15,8 +15,8 @@ Requirements for the v2.0 release. Each maps to roadmap phases.
 
 ### Tunnel & Subway Dead-Reckoning
 
-- [ ] **LOC-V2-01**: Pure-Kotlin `DeadReckoningEstimator` extrapolates position from the last valid GPS speed and bearing (`GeoUtils.destinationPoint`), applies Zero-Velocity Update (ZUPT) clamping when stationary via `TYPE_LINEAR_ACCELERATION` variance, grows uncertainty monotonically, and enforces hard bounds (`<= 120s` / `<= 2000m`).
-- [ ] **LOC-V2-02**: `TriggerValidator` isolates real GPS fixes from synthetic dead-reckoning fixes (`isEstimated = true`), blocks `TriggerMode.EXIT` during dead-reckoning, gates `TriggerMode.ENTER` on `estimatedAccuracy <= 0.4 * radiusMeters` with 3 consecutive hits aligned to perimeter polling cadence, and allows clean GPS recovery upon tunnel exit without false `> 50 m/s` speed-jump rejections.
+- [x] **LOC-V2-01**: Pure-Kotlin `DeadReckoningEstimator` extrapolates position from the last valid GPS speed and bearing (`GeoUtils.destinationPoint`), applies Zero-Velocity Update (ZUPT) clamping when stationary via `TYPE_LINEAR_ACCELERATION` variance, grows uncertainty monotonically, and enforces hard bounds (`<= 120s` / `<= 2000m`).
+- [x] **LOC-V2-02**: `TriggerValidator` isolates real GPS fixes from synthetic dead-reckoning fixes (`isEstimated = true`), blocks `TriggerMode.EXIT` during dead-reckoning, gates `TriggerMode.ENTER` on `estimatedAccuracy <= 0.4 * radiusMeters` with 3 consecutive hits aligned to perimeter polling cadence, and allows clean GPS recovery upon tunnel exit without false `> 50 m/s` speed-jump rejections.
 - [ ] **LOC-V2-03**: `InertialSensorTracker` lazily registers `SensorManager` (`TYPE_LINEAR_ACCELERATION` + `TYPE_GAME_ROTATION_VECTOR` with fallback) only after >10s of GPS loss inside `LocationMonitorService`, using `maxReportLatencyUs` batching and a timeout-bounded `PARTIAL_WAKE_LOCK` (`acquire(timeout)` with explicit release in `onDestroy()` / end of `DEAD_RECKONING`), with zero new Android permissions (`ACTIVITY_RECOGNITION` / `HIGH_SAMPLING_RATE_SENSORS`).
 - [ ] **LOC-V2-04**: `MonitorState.Monitoring` (`isDeadReckoning`), `MonitoringNotificationHelper`, and `MockRouteSimulator` (`BuildConfig.DEBUG`) display calm Portuguese tunnel estimation status, fall back to `isWeakSignal = true` once dead-reckoning expires, and support simulating GPS-loss tunnel segments in debug mode.
 
@@ -42,8 +42,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | SCHED-03 | Phase 9 | Complete |
 | SCHED-04 | Phase 9 | Complete |
-| LOC-V2-01 | Phase 10 | Pending |
-| LOC-V2-02 | Phase 10 | Pending |
+| LOC-V2-01 | Phase 10 | Complete |
+| LOC-V2-02 | Phase 10 | Complete |
 | LOC-V2-03 | Phase 11 | Pending |
 | LOC-V2-04 | Phase 11 | Pending |
 
