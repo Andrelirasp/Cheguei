@@ -50,7 +50,7 @@ human_verification:
 ### Observable Truths
 
 | # | Truth | Status | Evidence |
-|---|-------|--------|----------|
+| --- | ------- | -------- | ---------- |
 | 1 | `SemVer` parses leading `'v'`, build metadata (`+`), and `-debug`/`-rc` suffixes safely and compares `(major, minor, patch)` numerically | ✓ VERIFIED | `SemVer.kt` strips `v`/`V`, `+build`, `-prerelease`; 3 tests in `SemVerTest.kt` pass |
 | 2 | `ChecksumVerifier` parses `sha256sum` lines (`<64-hex>  <filename>`) or raw 64-hex strings and verifies APK files via `MessageDigest` SHA-256 | ✓ VERIFIED | `ChecksumVerifier.kt` streams 8192-byte chunks into `MessageDigest.getInstance("SHA-256")`; 4 tests in `ChecksumVerifierTest.kt` pass |
 | 3 | `UpdateRepository` enforces 24-hour cooldown via `PreferencesDataStore`, cleans `cacheDir/updates/` before downloading, and deletes the APK immediately if `checksum.txt` is missing, malformed, or mismatches | ✓ VERIFIED | `UpdateRepository.kt` enforces `CHECK_COOLDOWN_MS = 24h`, calls `cleanDirectory(updatesDir)`, and deletes `.tmp`/`.apk` in `catch (t: Throwable)`; 6 tests in `UpdateRepositoryTest.kt` pass |
@@ -66,7 +66,7 @@ human_verification:
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
-|----------|----------|--------|---------|
+| ---------- | ---------- | -------- | --------- |
 | `app/src/main/java/dev/carloslira/cheguei/domain/update/SemVer.kt` | Pure Kotlin SemVer parser and comparator | ✓ VERIFIED | Substantive, tested by `SemVerTest` |
 | `app/src/main/java/dev/carloslira/cheguei/domain/update/ChecksumVerifier.kt` | Pure Kotlin checksum.txt parser and SHA-256 verifier | ✓ VERIFIED | Substantive, tested by `ChecksumVerifierTest` |
 | `app/src/main/java/dev/carloslira/cheguei/domain/update/UpdateModels.kt` | `ReleaseInfo`, `UpdateDownloadState`, `UpdateCheckResult`, `UpdateErrorReason` | ✓ VERIFIED | Substantive, wired across domain/data/ui |
@@ -85,7 +85,7 @@ human_verification:
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
-|------|----|-----|--------|---------|
+| ------ | ---- | ----- | -------- | --------- |
 | `UpdateRepository.kt` | `PreferencesDataStore.kt` | `lastUpdateCheckEpochMs`, `dismissedUpdateVersion` | ✓ WIRED | Reads/writes both keys directly |
 | `UpdateRepository.kt` | `GitHubReleaseClient.kt` | `ReleaseRemoteDataSource` (`fetchLatestRelease`, `downloadText`, `downloadFile`) | ✓ WIRED | Hilt injects `GitHubReleaseClient` |
 | `ApkInstaller.kt` | `res/xml/file_paths.xml` | `FileProvider.getUriForFile("${context.packageName}.fileprovider")` | ✓ WIRED | Matches `AndroidManifest.xml` `<provider>` |
@@ -130,5 +130,5 @@ human_verification:
 
 ---
 
-_Verified: 2026-12-29T22:20:00Z_
-_Verifier: the agent (gsd-verifier)_
+*Verified: 2026-12-29T22:20:00Z*
+*Verifier: the agent (gsd-verifier)*

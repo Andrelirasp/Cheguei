@@ -8,15 +8,9 @@
 
 **Absolute reliability on arrival without battery drain or false triggers:** When a user activates an alarm and closes their eyes, the app must reliably monitor their location in the background and wake them on time—even on locked screens and in silent/DND mode.
 
-## Current Milestone: v1.1 Fone, Auto-Update & Agenda
+## Next Milestone: v2.0
 
-**Goal:** Tornar o Cheguei mais prático no uso diário com áudio exclusivo para fones, agendamentos recorrentes por dia/horário, atualização in-app via GitHub Releases e fluxo de release local assinada.
-
-**Target features:**
-- **`AUDIO-01`:** Roteamento exclusivo para fones (Bluetooth/cabeado) com fallback automático para alto-falante se desconectar.
-- **`SCHED-01`:** Agendamento recorrente por dias da semana e janela de horário para armar/desarmar alarmes automaticamente.
-- **`UPD-01`:** Checagem e instalação de atualização in-app via GitHub Releases (`releases/latest`, limite 1x/24h no `DataStore` + botão manual, SHA-256, `FileProvider`, `REQUEST_INSTALL_PACKAGES`).
-- **`REL-01`:** Build release assinada com keystore fixo fora do Git e script local de publicação (`gh release create` + `checksum.txt`).
+**Goal:** Confiabilidade subterrânea e resiliência de sinal em túneis/metrô (`LOC-V2-01`), além de publicação contínua via GitHub Releases.
 
 ## Requirements
 
@@ -27,25 +21,26 @@
 - ✓ **EDIT-01..05 (Modal Map Editor):** Single `ModalBottomSheet` with MapLibre `13.7.1` (`textureMode(true)`), OpenFreeMap Dark style, tap-to-pin + native `Geocoder` reverse & text search (`4cb4575`), 64-vertex spherical GeoJSON polygon slider (200m–5000m), `ENTER`/`EXIT` chips, gradual audio & vibration toggles, and confirmed delete — v1.0
 - ✓ **LOC-01..05 (Adaptive Background Location Engine):** `LocationMonitorService` (`foregroundServiceType="location"`, `START_STICKY`), `FusedLocationProviderClient`, distance-adaptive `PollingPolicy`, 2-hit `TriggerValidator`, persistent notification with *"Parar monitoramento"*, Just-in-Time permissions, and OEM battery guidance — v1.0
 - ✓ **TRIG-01..05 (Lock-Screen Trigger, Audio & Debug Simulator):** `AlarmTriggerActivity` via `FullScreenIntent`, `SlideToDismiss` (>= 85%), `AlarmAudioController` (`USAGE_ALARM` 6s fade-in + `Ringtone` fallback + `VibratorManager`), Room/Service cleanup on dismiss, and `BuildConfig.DEBUG` `MockRouteSimulator` — v1.0
+- ✓ **REL-01..02 (Release Signing & Publish Pipeline):** `signingConfigs.release` with gitignored `keystore.properties`, strict `gradle.taskGraph.whenReady` guard, `BuildConfig.GITHUB_REPO`, and `scripts/release.sh` (`assembleRelease` + `apksigner` + `checksum.txt` + `gh release create`) — v1.1
+- ✓ **AUDIO-01..03 (Headphone-Only Audio Routing):** Non-destructive Room v1→v2 `MIGRATION_1_2`, *"Tocar só no fone"* toggle in `AlarmEditorSheet`, `USAGE_ALARM` `MediaPlayer.setPreferredDevice()` routing with `res/raw/alarm_harmonic_loop.wav` fallback, and `AudioDeviceCallback` speaker recovery — v1.1
+- ✓ **SCHED-01..02 (Recurring Commute Schedules):** Weekday bitmask (`Seg–Dom` + *Seg–Sex* / *Fins de semana* presets) and time-window editor (including overnight), `AlarmManager` + `BOOT_COMPLETED` scheduling, Android 14+ tap-to-start notification fallback, `armedBySchedule` isolation, and window-end trigger cleanup — v1.1
+- ✓ **UPD-01..02 (GitHub Releases In-App Auto-Update):** Manual check + 24h `PreferencesDataStore` cooldown against `releases/latest`, HTTPS-only `GitHubReleaseClient`, determinate download to `cacheDir/updates/`, mandatory SHA-256 `checksum.txt` verification, Android 8+ `canRequestPackageInstalls()` flow, and `FileProvider` install — v1.1
 
 ### Active
 
-- [ ] **AUDIO-01:** Headphone-only audio routing mode (Bluetooth/wired) with automatic speaker fallback if headphones disconnect.
-- [ ] **SCHED-01:** Recurring weekday/time-window schedules to auto-arm and disarm commute alarms.
-- [ ] **UPD-01:** Lightweight in-app auto-update via public GitHub Releases API (`releases/latest`), max 1x/24h DataStore throttle + manual check button, download progress to `cacheDir`, SHA-256 checksum validation, Android 8+ `canRequestPackageInstalls()` flow, and `FileProvider` install (`REQUEST_INSTALL_PACKAGES`).
-- [ ] **REL-01:** Fixed-keystore release signing configuration (`.jks` outside Git) and local publish script (`./gradlew assembleRelease` + `sha256sum` + `gh release create`).
+- [ ] **LOC-V2-01:** Tunnel/subway dead-reckoning using inertial sensors, last known speed, and heading.
 
 ### Out of Scope
 
 - **Paid tiers, ads, or subscriptions** — Explicitly 100% free and ad-free.
 - **Google Maps / Places API** — Avoids billing account requirements and per-request autocomplete fees; MapLibre + OpenFreeMap + native `Geocoder` is zero-cost at any scale.
-- **`ACCESS_BACKGROUND_LOCATION` permission in MVP** — Unnecessary when monitoring starts explicitly in foreground via `ForegroundService` (`foregroundServiceType="location"`).
-- **Recurring weekday/time schedules & headphone-only routing** — Deferred to v2/post-MVP to keep v1 focused on core reliability.
+- **`ACCESS_BACKGROUND_LOCATION` permission in MVP** — Unnecessary when monitoring starts explicitly in foreground via `ForegroundService` (`foregroundServiceType="location"`); scheduled alarms use a high-priority tap-to-start notification on Android 14+.
 - **Raw GPS metrics on Home (e.g. `±4 m` corner badges) or duplicate controls** — Deliberately removed to reduce technical noise and cognitive friction.
-- **Dead-reckoning (`LOC-V2-01`) in v1.1** — Deferred to v2.0; inertial sensor drift calibration and field testing would delay v1.1 without proportional value.
+- **Silent failure when headphones disconnect** — Violates Core Value; automatic speaker fallback ensures users never miss a stop.
 
 ## Context
 
+- **Shipped v1.1 Fone, Auto-Update & Agenda (2026-12-29):** 4 phases (8 plans), 11,080 Kotlin LOC, 122/122 JVM unit tests passing, verified on physical Android device (`686e8344`).
 - **Shipped v1.0 MVP (2026-12-29):** 5 phases (15 plans, 35 tasks), 12 JVM test suites (69/69 tests passing), verified on physical Android device (`686e8344`).
 - **Target Purpose:** Personal use and Android engineering portfolio showcase (demonstrating real-world `ForegroundService` lifecycle handling, adaptive location polling, lock-screen `FullScreenIntent`, and MapLibre GeoJSON rendering).
 - **UX Philosophy (Humanized Commuter Design):**
@@ -79,6 +74,10 @@
 | Single `ModalBottomSheet` for alarm creation/editing | Eliminates fragmented screens and duplicated slider controls | ✓ Good |
 | Inline `AlarmStatusDot` on Home (`3c365d6`) | Replaced `ActiveMonitorCard` to keep Home calmer; remaining distance stays in persistent notification | ✓ Good |
 | `RingtoneManager.getRingtone` fallback in `AlarmAudioController` (`4101c97`) | Prevents `SecurityException` on HyperOS/MIUI when `MediaPlayer.setDataSource` hits restricted alarm URIs | ✓ Good |
+| External `.jks` keystore + `gradle.taskGraph.whenReady` guard | Keeps debug builds unblocked while guaranteeing consistent release signatures for in-place `UPD-02` upgrades | ✓ Good |
+| `res/raw/alarm_harmonic_loop.wav` fallback for headphone-only mode | `Ringtone` does not support `setPreferredDevice()`, so `MediaPlayer` + bundled WAV guarantees headphone isolation | ✓ Good |
+| `AlarmManager` + `armedBySchedule` flag + tap-to-start fallback | Avoids 15-min `WorkManager` delays and Android 14+ background FGS `SecurityException` without `ACCESS_BACKGROUND_LOCATION` | ✓ Good |
+| Zero-dependency `HttpsURLConnection` + mandatory `checksum.txt` SHA-256 | Lightweight GitHub Releases auto-update with strict HTTPS redirect and integrity enforcement | ✓ Good |
 
 ## Evolution
 
@@ -98,4 +97,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-29 for milestone v1.1*
+*Last updated: 2026-12-29 after v1.1 milestone*

@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.1
 milestone_name: Fone, Auto-Update & Agenda
-current_phase: 8
-current_phase_name: GitHub Releases In-App Auto-Update
 status: completed
 stopped_at: Phase 8 complete — all phases complete
-last_updated: "2026-12-30T00:29:45.161Z"
+last_updated: "2026-12-30T02:09:32.448Z"
 last_activity: 2026-12-29
-last_activity_desc: Phase 8 complete
-state_head: 6390893efc7c291e39d8bf8a4c99ab7373ebf21a
+last_activity_desc: Milestone v1.1 completed and archived
+state_head: c565c1f59ee5f1f1c79857acfd7d7d0ed89c5957
 progress:
   total_phases: 4
   completed_phases: 4
   total_plans: 8
   completed_plans: 8
   percent: 100
+current_phase: 8
+current_phase_name: GitHub Releases In-App Auto-Update
 ---
 
 # Project State
@@ -25,16 +25,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-29)
 
 **Core value:** Absolute reliability on arrival without battery drain or false triggers — wake the user on time, even on locked screens and in silent/DND mode.
-**Current focus:** Phase 5: Release Signing & Publish Foundation
+**Current focus:** Planning next milestone (v2.0)
+**Closeout note:** `v1.1` closed via `override_closeout` (Phases 6–7 `verification_status: stale` from cross-phase shared file edits; superseded by `v1.1-MILESTONE-AUDIT.md` `tech_debt` 9/9 satisfied).
 
 ## Current Position
 
-Phase: 8 of 8 (GitHub Releases In-App Auto-Update)
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-29 — Phase 8 complete
-
-Progress: [██████████] 100%
+Phase: Milestone v1.1 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-29 — Milestone v1.1 completed and archived
 
 ## Performance Metrics
 
@@ -98,4 +97,5 @@ Resume file: .planning/phases/07-recurring-commute-schedules/07-CONTEXT.md
 
 ## Operator Next Steps
 
-- Plan Phase 5 with `/gsd-plan-phase 5`
+
+- Start the next milestone with /gsd-new-milestone

@@ -1,5 +1,18 @@
 # Milestones
 
+## v1.1 Fone, Auto-Update & Agenda (Shipped: 2026-12-29)
+
+**Phases completed:** 4 phases, 8 plans
+**Closeout type:** `override_closeout` (Phases 6–7 `verification_status: stale` due to cross-phase edits in shared files `AlarmEditorSheet.kt`, `HomeScreen.kt`, `AndroidManifest.xml`, `strings.xml`; superseded by `v1.1-MILESTONE-AUDIT.md` `tech_debt` 9/9 satisfied and `./gradlew :app:testDebugUnitTest` 122/122 passing)
+
+**Key accomplishments:**
+- External release keystore (`~/.android/cheguei-release.jks`) with gitignored `keystore.properties`, strict `gradle.taskGraph.whenReady` release signing guard, `BuildConfig.GITHUB_REPO`, and `scripts/release.sh` producing signed `cheguei-vX.Y.Z.apk` + `checksum.txt` (`REL-01`, `REL-02`)
+- Non-destructive Room v1→v2 `MIGRATION_1_2` (`2.json`), *"Tocar só no fone"* toggle in `AlarmEditorSheet`, `USAGE_ALARM` `MediaPlayer.setPreferredDevice()` routing with `res/raw/alarm_harmonic_loop.wav` fallback, and `AudioDeviceCallback` speaker recovery (`AUDIO-01..03`)
+- DST-safe `ScheduleWindowCalculator`, weekday/time-window editor, `AlarmManager` + `BOOT_COMPLETED` scheduling, Android 14+ tap-to-start notification fallback, `armedBySchedule` isolation, and window-end trigger cleanup (`SCHED-01`, `SCHED-02`)
+- Zero-dependency HTTPS-only `GitHubReleaseClient`, 24h `PreferencesDataStore` check cooldown, determinate download to `cacheDir/updates/`, mandatory SHA-256 `checksum.txt` validation, Android 8+ `canRequestPackageInstalls()` flow, and `FileProvider` install (`UPD-01`, `UPD-02`)
+
+---
+
 ## v1.0 v1.0 MVP (Shipped: 2026-12-29)
 
 **Phases completed:** 5 phases, 15 plans, 35 tasks
