@@ -1,7 +1,7 @@
 ---
 phase: 09-schedulereceiver-hardening
 slug: schedulereceiver-hardening
-status: draft
+status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: 2026-12-30
@@ -21,7 +21,7 @@ created: 2026-12-30
 | **Config file** | `app/build.gradle.kts` |
 | **Quick run command** | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.ScheduleReceiverTest"` |
 | **Full suite command** | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` |
-| **Estimated runtime** | ~15 seconds |
+| **Estimated runtime** | ~18 seconds |
 
 ---
 
@@ -38,9 +38,9 @@ created: 2026-12-30
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 09-01-01 | 01 | 1 | SCHED-03 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.ScheduleReceiverTest"` | ✅ | ⬜ pending |
-| 09-01-02 | 01 | 1 | SCHED-04 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.ScheduleReceiverTest" --tests "dev.carloslira.cheguei.ui.home.HomeViewModelTest" --tests "dev.carloslira.cheguei.ui.trigger.AlarmTriggerViewModelTest"` | ✅ | ⬜ pending |
-| 09-01-03 | 01 | 1 | SCHED-03, SCHED-04 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` | ✅ (PreferencesDataStoreTest created in Task 3) | ⬜ pending |
+| 09-01-01 | 01 | 1 | SCHED-03 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.ScheduleReceiverTest"` | ✅ | ✅ green |
+| 09-01-02 | 01 | 1 | SCHED-04 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --tests "dev.carloslira.cheguei.service.ScheduleReceiverTest" --tests "dev.carloslira.cheguei.ui.home.HomeViewModelTest" --tests "dev.carloslira.cheguei.ui.trigger.AlarmTriggerViewModelTest"` | ✅ | ✅ green |
+| 09-01-03 | 01 | 1 | SCHED-03, SCHED-04 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -69,4 +69,4 @@ Existing JUnit 4 + MockK + Coroutines Test + Turbine infrastructure is already c
 - [x] Feedback latency < 20s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved
