@@ -223,4 +223,53 @@ class DeadReckoningEstimatorTest {
         // Next 1s pushes to 2025m > 2000m -> expired
         assertNull(estimator.step(anchorNanos + 81_000_000_000L))
     }
+
+    @Test
+    fun `anchor rejects non-finite or out-of-range inputs and resets estimator`() {
+        val estimator = DeadReckoningEstimator()
+        val t0 = 100_000_000_000L
+
+        val invalidAnchors = listOf(
+            { estimator.anchor(Double.NaN, -46.6333, 10f, 10f, 0.0, t0) },
+            { estimator.anchor(-23.5505, Double.POSITIVE_INFINITY, 10f, 10f, 0.0, t0) },
+            { estimator.anchor(91.0, -46.6333, 10f, 10f, 0.0, t0) },
+            { estimator.anchor(-23.5505, -46.6333, Float.NaN, 10f, 0.0, t0) },
+            { estimator.anchor(-23.5505, -46.6333, 10f, Float.NaN, 0.0, t0) },
+            { estimator.anchor(-23.5505, -46.6333, 10f, 10f, Double.POSITIVE_INFINITY, t0) },
+        )
+
+        invalidAnchors.forEach { callInvalidAnchor ->
+            // Start from a valid anchor each time to verify invalid anchor resets state
+            estimator.anchor(-23.5505, -46.6333, 10f, 10f, 0.0, t0)
+            callInvalidAnchor()
+            assertNull(estimator.step(t0 + 1_000_000_000L))
+        }
+    }
+
+    @Test
+    fun `step with non-monotonic timestamp does not move clock backward or double-count distance`() {
+        val estimator = DeadReckoningEstimator()
+        val t0 = 100_000_000_000L
+        estimator.anchor(
+            lat = -23.5505,
+            lng = -46.6333,
+            accuracyMeters = 10f,
+            speedMps = 10f,
+            bearingDegrees = 0.0,
+            elapsedRealtimeNanos = t0,
+        )
+
+        val step1 = estimator.step(t0 + 4_000_000_000L)!!
+        assertEquals(40.0, step1.distanceTraveledMeters, 0.1)
+
+        // Out-of-order step earlier than t0 + 4s (but >= t0) must not advance or rewind clock
+        val outOfOrder = estimator.step(t0 + 2_000_000_000L)!!
+        assertEquals(40.0, outOfOrder.distanceTraveledMeters, 0.1)
+        assertEquals(step1.fix.latitude, outOfOrder.fix.latitude, 1e-9)
+        assertEquals(step1.fix.longitude, outOfOrder.fix.longitude, 1e-9)
+
+        // Next forward step at t0 + 6s should integrate only 2s (total 60m), not 4s (80m)
+        val step3 = estimator.step(t0 + 6_000_000_000L)!!
+        assertEquals(60.0, step3.distanceTraveledMeters, 0.1)
+    }
 }

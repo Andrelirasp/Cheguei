@@ -268,4 +268,42 @@ class TriggerValidatorTest {
         val postDrReal = validator.evaluate(fixAt(-23.5700, -46.6333), listOf(enterAlarm))
         assertEquals(ValidationResult.Valid(emptyList()), postDrReal)
     }
+
+    @Test
+    fun `rejects non-finite accuracy or coordinates without poisoning speed-jump state`() {
+        val valid = validator.evaluate(fixAt(-23.5600, -46.6333), listOf(enterAlarm))
+        assertEquals(ValidationResult.Valid(emptyList()), valid)
+
+        nowNanos += 1_000_000_000L
+        assertEquals(
+            ValidationResult.Rejected,
+            validator.evaluate(fixAt(enterAlarm.latitude, enterAlarm.longitude, accuracy = Float.NaN), listOf(enterAlarm)),
+        )
+        assertEquals(
+            ValidationResult.Rejected,
+            validator.evaluate(
+                fixAt(enterAlarm.latitude, enterAlarm.longitude, accuracy = Float.POSITIVE_INFINITY),
+                listOf(enterAlarm),
+            ),
+        )
+        assertEquals(
+            ValidationResult.Rejected,
+            validator.evaluate(fixAt(Double.NaN, -46.6333), listOf(enterAlarm)),
+        )
+        assertEquals(
+            ValidationResult.Rejected,
+            validator.evaluate(fixAt(-23.5505, Double.POSITIVE_INFINITY), listOf(enterAlarm)),
+        )
+        assertEquals(
+            ValidationResult.Rejected,
+            validator.evaluate(fixAt(91.0, -46.6333), listOf(enterAlarm)),
+        )
+
+        // Prior valid GPS fix (-23.5600, -46.6333) is intact, so a >50m/s jump in 2s is still rejected
+        nowNanos += 1_000_000_000L
+        assertEquals(
+            ValidationResult.Rejected,
+            validator.evaluate(fixAt(enterAlarm.latitude, enterAlarm.longitude), listOf(enterAlarm)),
+        )
+    }
 }

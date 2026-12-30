@@ -117,4 +117,18 @@ class GeoUtilsTest {
         assertEquals(lat to lng, GeoUtils.destinationPoint(lat, lng, 0.0, 90.0))
         assertEquals(lat to lng, GeoUtils.destinationPoint(lat, lng, -10.0, 90.0))
     }
+
+    @Test
+    fun `destinationPoint returns unchanged coordinates for non-finite or out-of-range inputs`() {
+        val lat = -23.5505
+        val lng = -46.6333
+        assertEquals(lat to lng, GeoUtils.destinationPoint(lat, lng, Double.NaN, 90.0))
+        assertEquals(lat to lng, GeoUtils.destinationPoint(lat, lng, Double.POSITIVE_INFINITY, 90.0))
+        assertEquals(lat to lng, GeoUtils.destinationPoint(lat, lng, 100.0, Double.NaN))
+        assertEquals(lat to lng, GeoUtils.destinationPoint(lat, lng, 100.0, Double.POSITIVE_INFINITY))
+        val nanCoords = GeoUtils.destinationPoint(Double.NaN, lng, 100.0, 90.0)
+        assertTrue(nanCoords.first.isNaN())
+        assertEquals(lng, nanCoords.second, 0.0)
+        assertEquals(91.0 to lng, GeoUtils.destinationPoint(91.0, lng, 100.0, 90.0))
+    }
 }

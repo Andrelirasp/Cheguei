@@ -85,7 +85,9 @@ object GeoUtils {
         distanceMeters: Double,
         bearingDegrees: Double,
     ): Pair<Double, Double> {
-        if (distanceMeters <= 0.0) return lat to lng
+        if (!distanceMeters.isFinite() || distanceMeters <= 0.0 || !isValidCoordinate(lat, lng) || !bearingDegrees.isFinite()) {
+            return lat to lng
+        }
 
         val angularDistance = distanceMeters / EARTH_RADIUS_METERS
         val rLat = Math.toRadians(lat)

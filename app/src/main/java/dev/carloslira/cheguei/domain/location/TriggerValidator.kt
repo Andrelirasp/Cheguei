@@ -50,7 +50,11 @@ class TriggerValidator internal constructor(
             return ValidationResult.Rejected
         }
 
-        if (!fix.hasAccuracy || fix.accuracyMeters <= 0f || fix.accuracyMeters > MAX_ACCURACY_METERS) {
+        if (!GeoUtils.isValidCoordinate(fix.latitude, fix.longitude)) {
+            return ValidationResult.Rejected
+        }
+
+        if (!fix.hasAccuracy || !fix.accuracyMeters.isFinite() || fix.accuracyMeters <= 0f || fix.accuracyMeters > MAX_ACCURACY_METERS) {
             return ValidationResult.Rejected
         }
 

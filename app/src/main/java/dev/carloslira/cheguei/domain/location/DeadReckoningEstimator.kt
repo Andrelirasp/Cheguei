@@ -48,6 +48,15 @@ class DeadReckoningEstimator @Inject constructor() {
         bearingDegrees: Double,
         elapsedRealtimeNanos: Long,
     ) {
+        if (
+            !GeoUtils.isValidCoordinate(lat, lng) ||
+            !accuracyMeters.isFinite() ||
+            !speedMps.isFinite() ||
+            !bearingDegrees.isFinite()
+        ) {
+            reset()
+            return
+        }
         isAnchored = true
         currentLat = lat
         currentLng = lng
@@ -141,7 +150,7 @@ class DeadReckoningEstimator @Inject constructor() {
             distanceTraveledMeters += stepMeters
         }
 
-        lastStepElapsedNanos = nowElapsedNanos
+        lastStepElapsedNanos = maxOf(lastStepElapsedNanos, nowElapsedNanos)
         val grownAccuracy = baseAccuracyMeters + DEFAULT_DRIFT_RATE_MPS * (totalElapsedMs / 1000f)
         currentAccuracyMeters = maxOf(currentAccuracyMeters, grownAccuracy)
 
