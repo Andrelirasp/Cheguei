@@ -22,8 +22,8 @@ android {
         applicationId = "dev.carloslira.cheguei"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "2.0.0"
 
         buildConfigField("String", "GITHUB_REPO", "\"Andrelirasp/Cheguei\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -64,6 +64,10 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = false
+    }
+
+    sourceSets {
+        getByName("androidTest").assets.srcDirs("$projectDir/schemas")
     }
 }
 
@@ -107,6 +111,7 @@ dependencies {
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.room.testing)
 }
 
 gradle.taskGraph.whenReady {
