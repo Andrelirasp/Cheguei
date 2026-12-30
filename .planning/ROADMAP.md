@@ -25,7 +25,7 @@
 - [x] **Phase 5: Release Signing & Publish Foundation** - Fixed external release keystore and reproducible local GitHub Release publish script (completed 2026-12-29)
 - [x] **Phase 6: Schema Migration v1→v2 & Headphone Audio Routing** - Non-destructive Room v2 migration and headphone-only audio routing with automatic speaker fallback (completed 2026-12-29)
 - [x] **Phase 7: Recurring Commute Schedules** - Weekday/time-window auto-arming and disarming via AlarmManager and BOOT_COMPLETED (completed 2026-12-29)
-- [ ] **Phase 8: GitHub Releases In-App Auto-Update** - Throttled GitHub Releases check, SHA-256 verified APK download, and FileProvider installation flow
+- [x] **Phase 8: GitHub Releases In-App Auto-Update** - Throttled GitHub Releases check, SHA-256 verified APK download, and FileProvider installation flow (completed 2026-12-29)
 
 ## Phase Details
 
@@ -73,11 +73,11 @@ Plans:
   1. User can manually tap *"Verificar atualizações"* on the home screen, and automatic checks against GitHub `releases/latest` run at most once every 24 hours without blocking alarm management or monitoring.
   2. When a newer release is available, the user sees a non-blocking update prompt, can download the APK to `cacheDir` with visible progress, and cannot proceed if SHA-256 verification against `checksum.txt` fails.
   3. After checksum verification passes, the app guides Android 8+ *"Install unknown apps"* permission if needed and launches the system package installer via `FileProvider`.
-**Plans**: 2 plans
+**Plans**: 2/2 plans complete
 
 Plans:
-- [ ] 08-01-PLAN.md — Domain & data/service update engine (`SemVer`, `ChecksumVerifier`, `GitHubReleaseClient`, `UpdateRepository`, `FileProvider`, `ApkInstaller`)
-- [ ] 08-02-PLAN.md — UI & lifecycle wiring (`HomeUiState`, `HomeViewModel`, `HomeScreen` banner/badge, `UpdateDialog`, `ON_RESUME` installer)
+- [x] 08-01-PLAN.md — Domain & data/service update engine (`SemVer`, `ChecksumVerifier`, `GitHubReleaseClient`, `UpdateRepository`, `FileProvider`, `ApkInstaller`)
+- [x] 08-02-PLAN.md — UI & lifecycle wiring (`HomeUiState`, `HomeViewModel`, `HomeScreen` banner/badge, `UpdateDialog`, `ON_RESUME` installer)
 **UI hint**: yes
 
 ## Progress
@@ -90,4 +90,4 @@ Phases execute in numeric order: 5 → 6 → 7 → 8
 | 5. Release Signing & Publish Foundation | v1.1 | 1/1 | Complete    | 2026-12-29 |
 | 6. Schema Migration v1→v2 & Headphone Audio Routing | v1.1 | 2/2 | Complete    | 2026-12-29 |
 | 7. Recurring Commute Schedules | v1.1 | 3/3 | Complete    | 2026-12-29 |
-| 8. GitHub Releases In-App Auto-Update | v1.1 | 0/2 | Planned | - |
+| 8. GitHub Releases In-App Auto-Update | v1.1 | 2/2 | Complete    | 2026-12-29 |

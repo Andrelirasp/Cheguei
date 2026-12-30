@@ -26,8 +26,8 @@ Requirements for the v1.1 release. Each maps to roadmap phases.
 
 ### GitHub Releases In-App Auto-Update
 
-- [ ] **UPD-01**: User can tap *"Verificar atualizações"* (plus automatic check max 1x/24h persisted in `PreferencesDataStore`) querying public GitHub `releases/latest` API without blocking normal alarm usage.
-- [ ] **UPD-02**: When a newer version is available, the app downloads the APK to `cacheDir` with progress state, verifies SHA-256 against `checksum.txt`, guides Android 8+ `canRequestPackageInstalls()` permission, and launches the installer via `FileProvider` (`REQUEST_INSTALL_PACKAGES`).
+- [x] **UPD-01**: User can tap *"Verificar atualizações"* (plus automatic check max 1x/24h persisted in `PreferencesDataStore`) querying public GitHub `releases/latest` API without blocking normal alarm usage.
+- [x] **UPD-02**: When a newer version is available, the app downloads the APK to `cacheDir` with progress state, verifies SHA-256 against `checksum.txt`, guides Android 8+ `canRequestPackageInstalls()` permission, and launches the installer via `FileProvider` (`REQUEST_INSTALL_PACKAGES`).
 
 ## v2.0 Requirements (Deferred)
 
@@ -56,8 +56,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUDIO-03 | Phase 6 | Complete |
 | SCHED-01 | Phase 7 | Complete |
 | SCHED-02 | Phase 7 | Complete |
-| UPD-01 | Phase 8 | Pending |
-| UPD-02 | Phase 8 | Pending |
+| UPD-01 | Phase 8 | Complete |
+| UPD-02 | Phase 8 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 9 total

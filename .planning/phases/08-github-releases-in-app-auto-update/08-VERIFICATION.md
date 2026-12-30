@@ -1,7 +1,7 @@
 ---
 phase: 08-github-releases-in-app-auto-update
 verified: 2026-12-29T22:20:00Z
-status: human_needed
+status: passed
 score: 9/9 must-haves verified
 covered_files:
   - ".planning/phases/08-github-releases-in-app-auto-update/08-01-PLAN.md"
@@ -42,7 +42,7 @@ human_verification:
 
 **Phase Goal:** Let users discover, verify, and install newer signed Cheguei releases directly from GitHub Releases without interrupting normal alarm usage.
 **Verified:** 2026-12-29T22:20:00Z
-**Status:** human_needed
+**Status:** passed
 **Re-verification:** No — initial verification
 
 ## Goal Achievement
