@@ -5,6 +5,7 @@ import dev.carloslira.cheguei.data.local.AlarmEntity
 import dev.carloslira.cheguei.domain.model.AlarmConstraints
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,6 +54,9 @@ class AlarmRepositoryImpl @Inject constructor(
 
     override suspend fun getScheduledAlarms(): List<LocationAlarm> =
         alarmDao.getScheduledAlarms().map { it.toDomain() }
+
+    override suspend fun hasEnabledAlarms(): Boolean =
+        alarmDao.observeAllAlarms().firstOrNull().orEmpty().any { it.isEnabled }
 
     override suspend fun deleteById(id: Long) {
         alarmDao.deleteById(id)

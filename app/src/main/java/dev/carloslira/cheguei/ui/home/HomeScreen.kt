@@ -128,13 +128,14 @@ fun HomeScreen(
 
     LaunchedEffect(uiState.triggeredAlarm) {
         val triggered = uiState.triggeredAlarm ?: return@LaunchedEffect
-        val intent = Intent(context, AlarmTriggerActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(MonitoringNotificationHelper.EXTRA_ALARM_ID, triggered.alarmId)
-            putExtra(MonitoringNotificationHelper.EXTRA_ALARM_LABEL, triggered.label)
-            putExtra(MonitoringNotificationHelper.EXTRA_TRIGGER_MODE, triggered.triggerMode.name)
-        }
-        context.startActivity(intent)
+        context.startActivity(
+            AlarmTriggerActivity.createIntent(
+                context = context,
+                alarmId = triggered.alarmId,
+                label = triggered.label,
+                triggerMode = triggered.triggerMode,
+            ),
+        )
     }
 
     LaunchedEffect(uiState.updateState.phase) {
@@ -543,7 +544,7 @@ private fun openBatteryOptimizationSettings(context: Context) {
     try {
         context.startActivity(batteryIntent)
     } catch (_: ActivityNotFoundException) {
-        openAppDetailsSettings(context)
+        ApkInstaller.openAppDetailsSettings(context)
     }
 }
 
@@ -557,16 +558,8 @@ private fun openFullScreenIntentSettings(context: Context) {
     try {
         context.startActivity(fsiIntent)
     } catch (_: ActivityNotFoundException) {
-        openAppDetailsSettings(context)
+        ApkInstaller.openAppDetailsSettings(context)
     }
-}
-
-private fun openAppDetailsSettings(context: Context) {
-    val detailsIntent = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.fromParts("package", context.packageName, null),
-    )
-    context.startActivity(detailsIntent)
 }
 
 @Composable

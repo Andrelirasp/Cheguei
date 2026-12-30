@@ -4,20 +4,12 @@ import dev.carloslira.cheguei.domain.geo.GeoUtils
 import javax.inject.Inject
 import kotlin.math.sqrt
 
-/**
- * Output of a single dead-reckoning extrapolation step.
- */
 data class DeadReckoningEstimate(
     val fix: LocationFix,
     val distanceTraveledMeters: Double,
     val isStationary: Boolean,
 )
 
-/**
- * Pure-Kotlin velocity-anchored dead-reckoning estimator for tunnel/subway GPS blackouts.
- * Supports relative yaw delta updates, ZUPT stationary detection via linear acceleration variance,
- * monotonic uncertainty growth, and hard duration/distance expiration caps.
- */
 class DeadReckoningEstimator @Inject constructor() {
 
     private data class AccelSample(
@@ -65,7 +57,7 @@ class DeadReckoningEstimator @Inject constructor() {
         baseAccuracyMeters = accuracyMeters.coerceAtLeast(1f)
         currentAccuracyMeters = baseAccuracyMeters
         anchoredSpeedMps = speedMps.coerceAtLeast(0f)
-        currentBearingDegrees = normalizeBearing(bearingDegrees)
+        currentBearingDegrees = GeoUtils.normalizeBearing(bearingDegrees)
         distanceTraveledMeters = 0.0
         isExpired = false
         accelSamples.clear()
@@ -74,7 +66,7 @@ class DeadReckoningEstimator @Inject constructor() {
 
     fun updateHeadingDelta(deltaDegrees: Double) {
         if (!deltaDegrees.isFinite()) return
-        currentBearingDegrees = normalizeBearing(currentBearingDegrees + deltaDegrees)
+        currentBearingDegrees = GeoUtils.normalizeBearing(currentBearingDegrees + deltaDegrees)
     }
 
     fun onLinearAccelerationSample(
@@ -185,9 +177,6 @@ class DeadReckoningEstimator @Inject constructor() {
         accelSamples.clear()
         isZuptStationary = false
     }
-
-    private fun normalizeBearing(degrees: Double): Double =
-        ((degrees % 360.0) + 360.0) % 360.0
 
     companion object {
         const val MAX_DURATION_MS: Long = 120_000L

@@ -169,9 +169,6 @@ object MockRouteSimulator {
         )
     }
 
-    fun isValidCoordinate(lat: Double, lng: Double): Boolean =
-        lat.isFinite() && lng.isFinite() && lat in -90.0..90.0 && lng in -180.0..180.0
-
     fun injectCoordinate(
         context: Context,
         latitude: Double,
@@ -182,7 +179,7 @@ object MockRouteSimulator {
         bearingDegrees: Double = 0.0,
     ) {
         if (!BuildConfig.DEBUG) return
-        if (!isValidCoordinate(latitude, longitude)) return
+        if (!GeoUtils.isValidCoordinate(latitude, longitude)) return
 
         val intent = Intent(context, LocationMonitorService::class.java).apply {
             action = LocationMonitorService.ACTION_INJECT_MOCK_LOCATION
@@ -244,7 +241,7 @@ object MockRouteSimulator {
         }
     }
 
-    suspend fun runSteppedSimulation(
+    private suspend fun runSteppedSimulation(
         context: Context,
         alarm: LocationAlarm,
         onStepProgress: (String) -> Unit,
@@ -256,7 +253,7 @@ object MockRouteSimulator {
         )
     }
 
-    suspend fun runTunnelSimulation(
+    private suspend fun runTunnelSimulation(
         context: Context,
         alarm: LocationAlarm,
         onStepProgress: (String) -> Unit,
@@ -292,8 +289,6 @@ object MockRouteSimulator {
         }
     }
 
-    private fun offsetNorthMeters(latitude: Double, meters: Double): Double {
-        val deltaDegrees = Math.toDegrees(meters / GeoUtils.EARTH_RADIUS_METERS)
-        return (latitude + deltaDegrees).coerceIn(-90.0, 90.0)
-    }
+    private fun offsetNorthMeters(latitude: Double, meters: Double): Double =
+        GeoUtils.destinationPoint(latitude, 0.0, meters, 0.0).first
 }

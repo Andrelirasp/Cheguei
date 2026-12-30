@@ -171,10 +171,7 @@ class HomeViewModel internal constructor(
     fun onToggleAlarm(id: Long, enabled: Boolean) {
         viewModelScope.launch {
             alarmRepository.setEnabled(id, enabled)
-            val hasActiveAfterToggle = enabled ||
-                alarmRepository.observeAlarms().firstOrNull().orEmpty()
-                    .any { it.id != id && it.isEnabled }
-            locationServiceController.syncMonitoring(hasActiveAfterToggle)
+            locationServiceController.syncMonitoring(alarmRepository.hasEnabledAlarms())
         }
     }
 

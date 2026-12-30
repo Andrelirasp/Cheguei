@@ -54,27 +54,6 @@ class ScheduleWindowCalculator @Inject constructor() {
         }
     }
 
-    fun activeWindowStartMillis(
-        daysMask: Int,
-        startMinutes: Int,
-        endMinutes: Int,
-        now: ZonedDateTime,
-    ): Long? {
-        if (!isInsideWindow(daysMask, startMinutes, endMinutes, now)) return null
-
-        val nowMinutes = now.hour * 60 + now.minute
-        val startDate = if (startMinutes < endMinutes || nowMinutes >= startMinutes) {
-            now.toLocalDate()
-        } else {
-            now.toLocalDate().minusDays(1)
-        }
-        return startDate
-            .atTime(startMinutes / 60, startMinutes % 60)
-            .atZone(now.zone)
-            .toInstant()
-            .toEpochMilli()
-    }
-
     fun nextTransition(
         daysMask: Int,
         startMinutes: Int,

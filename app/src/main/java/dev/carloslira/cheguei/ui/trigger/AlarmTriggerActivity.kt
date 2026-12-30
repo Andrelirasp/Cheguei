@@ -1,5 +1,6 @@
 package dev.carloslira.cheguei.ui.trigger
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
@@ -17,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.carloslira.cheguei.domain.model.TriggerMode
-import dev.carloslira.cheguei.service.MonitoringNotificationHelper
 import dev.carloslira.cheguei.ui.theme.ChegueiTheme
 
 @AndroidEntryPoint
@@ -91,13 +91,12 @@ class AlarmTriggerActivity : ComponentActivity() {
 
     private fun parseTriggerArgs(intent: Intent?): TriggerArgs? {
         if (intent == null) return null
-        val alarmId = intent.getLongExtra(MonitoringNotificationHelper.EXTRA_ALARM_ID, -1L)
+        val alarmId = intent.getLongExtra(EXTRA_ALARM_ID, -1L)
         if (alarmId <= 0L) {
             return null
         }
-        val label = intent.getStringExtra(MonitoringNotificationHelper.EXTRA_ALARM_LABEL)
-            .orEmpty()
-        val triggerModeName = intent.getStringExtra(MonitoringNotificationHelper.EXTRA_TRIGGER_MODE)
+        val label = intent.getStringExtra(EXTRA_ALARM_LABEL).orEmpty()
+        val triggerModeName = intent.getStringExtra(EXTRA_TRIGGER_MODE)
         val triggerMode = triggerModeName?.let { name ->
             runCatching { TriggerMode.valueOf(name) }.getOrNull()
         } ?: TriggerMode.ENTER
@@ -114,4 +113,27 @@ class AlarmTriggerActivity : ComponentActivity() {
         val label: String,
         val triggerMode: TriggerMode,
     )
+
+    companion object {
+        private const val EXTRA_ALARM_ID = "extra_alarm_id"
+        private const val EXTRA_ALARM_LABEL = "extra_alarm_label"
+        private const val EXTRA_TRIGGER_MODE = "extra_trigger_mode"
+
+        fun createIntent(
+            context: Context,
+            alarmId: Long,
+            label: String,
+            triggerMode: TriggerMode,
+            newTask: Boolean = false,
+        ): Intent = Intent(context, AlarmTriggerActivity::class.java).apply {
+            flags = if (newTask) {
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            } else {
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            putExtra(EXTRA_ALARM_ID, alarmId)
+            putExtra(EXTRA_ALARM_LABEL, label)
+            putExtra(EXTRA_TRIGGER_MODE, triggerMode.name)
+        }
+    }
 }

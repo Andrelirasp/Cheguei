@@ -110,6 +110,8 @@ class GitHubReleaseClient @Inject constructor() : ReleaseRemoteDataSource {
             val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: expectedTotalBytes
             val buffer = ByteArray(BUFFER_SIZE)
             var downloadedBytes = 0L
+            var lastReportedPercent = -1
+            var lastReportedAtMs = 0L
 
             connection.inputStream.use { input ->
                 destination.outputStream().use { output ->
@@ -119,7 +121,13 @@ class GitHubReleaseClient @Inject constructor() : ReleaseRemoteDataSource {
                         if (read <= 0) break
                         output.write(buffer, 0, read)
                         downloadedBytes += read
-                        onProgress(downloadedBytes, totalBytes)
+                        val nowMs = System.currentTimeMillis()
+                        val percent = if (totalBytes > 0L) ((downloadedBytes * 100L) / totalBytes).toInt() else -1
+                        if (percent != lastReportedPercent || (nowMs - lastReportedAtMs) >= PROGRESS_THROTTLE_MS) {
+                            lastReportedPercent = percent
+                            lastReportedAtMs = nowMs
+                            onProgress(downloadedBytes, totalBytes)
+                        }
                     }
                     output.flush()
                 }
@@ -256,6 +264,7 @@ class GitHubReleaseClient @Inject constructor() : ReleaseRemoteDataSource {
         private const val TIMEOUT_MS = 10_000
         private const val MAX_REDIRECTS = 5
         private const val BUFFER_SIZE = 8192
+        private const val PROGRESS_THROTTLE_MS = 100L
         private const val GITHUB_API_VERSION = "2022-11-28"
         private val REDIRECT_STATUS_CODES = setOf(301, 302, 303, 307, 308)
     }

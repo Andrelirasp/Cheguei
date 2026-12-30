@@ -26,14 +26,19 @@ object ApkInstaller {
         try {
             context.startActivity(manageIntent)
         } catch (_: ActivityNotFoundException) {
-            val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            try {
-                context.startActivity(fallbackIntent)
-            } catch (_: ActivityNotFoundException) {
-                // No settings activity available on this device.
-            }
+            openAppDetailsSettings(context)
+        }
+    }
+
+    fun openAppDetailsSettings(context: Context) {
+        val packageUri = Uri.fromParts("package", context.packageName, null)
+        val detailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(detailsIntent)
+        } catch (_: ActivityNotFoundException) {
+            // No settings activity available on this device.
         }
     }
 

@@ -3,9 +3,6 @@ package dev.carloslira.cheguei.domain.update
 import java.io.File
 import java.security.MessageDigest
 
-/**
- * Parses sha256sum outputs and verifies downloaded APK files via streaming SHA-256.
- */
 object ChecksumVerifier {
 
     private const val BUFFER_SIZE = 8192

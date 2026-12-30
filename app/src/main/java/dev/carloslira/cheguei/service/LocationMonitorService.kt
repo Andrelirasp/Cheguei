@@ -1,19 +1,15 @@
 package dev.carloslira.cheguei.service
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.Location
 import android.os.Build
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
-import androidx.core.content.ContextCompat
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -42,10 +38,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Foreground location monitoring service (`foregroundServiceType="location"`, `START_STICKY`)
- * powered by [FusedLocationProviderClient], [PollingPolicy], and [TriggerValidator].
- */
 @AndroidEntryPoint
 class LocationMonitorService : Service() {
 
@@ -73,6 +65,9 @@ class LocationMonitorService : Service() {
     @Inject
     lateinit var inertialSensorTracker: InertialSensorTracker
 
+    @Inject
+    lateinit var locationServiceController: LocationServiceController
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
@@ -88,7 +83,6 @@ class LocationMonitorService : Service() {
     private var isStopping: Boolean = false
     private var isDeadReckoningActive: Boolean = false
     private var drExhaustedForCurrentGap: Boolean = false
-    private var drWakeLock: PowerManager.WakeLock? = null
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -122,7 +116,7 @@ class LocationMonitorService : Service() {
             return START_NOT_STICKY
         }
 
-        if (!hasFineLocationPermission()) {
+        if (!locationServiceController.hasFineLocationPermission()) {
             isStopping = true
             triggerValidator.reset()
             monitorStateHolder.reset()
@@ -169,7 +163,6 @@ class LocationMonitorService : Service() {
     }
 
     private fun handleMockLocationIntent(intent: Intent) {
-        if (!BuildConfig.DEBUG) return
         val lat = intent.getDoubleExtra(EXTRA_LATITUDE, Double.NaN)
         val lng = intent.getDoubleExtra(EXTRA_LONGITUDE, Double.NaN)
         if (!GeoUtils.isValidCoordinate(lat, lng)) return
@@ -345,8 +338,7 @@ class LocationMonitorService : Service() {
         lastValidFixElapsedMs = SystemClock.elapsedRealtime()
         lastLocation = location
 
-        val resolvedSpeed = resolveSpeedMps(location, previous)
-        val resolvedBearing = resolveBearingDegrees(location, previous)
+        val (resolvedSpeed, resolvedBearing) = resolveMotion(location, previous)
         deadReckoningEstimator.anchor(
             lat = location.latitude,
             lng = location.longitude,
@@ -462,7 +454,6 @@ class LocationMonitorService : Service() {
 
     private fun startDeadReckoning() {
         isDeadReckoningActive = true
-        acquireDrWakeLock()
         inertialSensorTracker.start(
             onLinearAcceleration = { x, y, z, timestampNanos ->
                 deadReckoningEstimator.onLinearAccelerationSample(x, y, z, timestampNanos)
@@ -478,78 +469,49 @@ class LocationMonitorService : Service() {
             inertialSensorTracker.stop()
             isDeadReckoningActive = false
         }
-        releaseDrWakeLockIfHeld()
     }
 
-    @SuppressLint("WakelockTimeout")
-    private fun acquireDrWakeLock() {
-        try {
-            val wakeLock = drWakeLock ?: (getSystemService(POWER_SERVICE) as? PowerManager)
-                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, DR_WAKE_LOCK_TAG)
-                ?.apply { setReferenceCounted(false) }
-                ?.also { drWakeLock = it }
-                ?: return
-            if (!wakeLock.isHeld) {
-                wakeLock.acquire(DR_WAKE_LOCK_TIMEOUT_MS)
-            }
-        } catch (_: SecurityException) {
-            // Best-effort wake lock: zero-permission builds must never crash if WAKE_LOCK is absent.
+    private fun resolveMotion(current: Location, previous: Location?): Pair<Float, Double> {
+        val distanceMeters = if (previous != null) {
+            GeoUtils.distanceMeters(
+                lat1 = previous.latitude,
+                lng1 = previous.longitude,
+                lat2 = current.latitude,
+                lng2 = current.longitude,
+            ).toDouble()
+        } else {
+            0.0
         }
-    }
 
-    private fun releaseDrWakeLockIfHeld() {
-        try {
-            val wakeLock = drWakeLock ?: return
-            if (wakeLock.isHeld) {
-                wakeLock.release()
-            }
-        } catch (_: SecurityException) {
-            // Ignore if WAKE_LOCK permission is absent.
-        } catch (_: RuntimeException) {
-            // Ignore already-released wake lock edge cases.
+        val speedMps = if (current.hasSpeed() && current.speed.isFinite() && current.speed >= 0f) {
+            current.speed
+        } else if (previous == null) {
+            0f
+        } else {
+            val dtSeconds = (current.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / NANOS_PER_SECOND
+            if (dtSeconds <= 0.0) 0f else (distanceMeters / dtSeconds).toFloat().coerceAtLeast(0f)
         }
-    }
 
-    private fun resolveSpeedMps(current: Location, previous: Location?): Float {
-        if (current.hasSpeed() && current.speed.isFinite() && current.speed >= 0f) {
-            return current.speed
+        val bearingDegrees = if (current.hasBearing() && current.bearing.isFinite()) {
+            current.bearing.toDouble()
+        } else if (previous == null || distanceMeters < 1.0) {
+            0.0
+        } else {
+            GeoUtils.bearingDegrees(
+                lat1 = previous.latitude,
+                lng1 = previous.longitude,
+                lat2 = current.latitude,
+                lng2 = current.longitude,
+            )
         }
-        if (previous == null) return 0f
-        val dtSeconds = (current.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / NANOS_PER_SECOND
-        if (dtSeconds <= 0.0) return 0f
-        val distanceMeters = GeoUtils.distanceMeters(
-            lat1 = previous.latitude,
-            lng1 = previous.longitude,
-            lat2 = current.latitude,
-            lng2 = current.longitude,
-        )
-        return (distanceMeters / dtSeconds).toFloat().coerceAtLeast(0f)
-    }
 
-    private fun resolveBearingDegrees(current: Location, previous: Location?): Double {
-        if (current.hasBearing() && current.bearing.isFinite()) {
-            return current.bearing.toDouble()
-        }
-        if (previous == null) return 0.0
-        val distanceMeters = GeoUtils.distanceMeters(
-            lat1 = previous.latitude,
-            lng1 = previous.longitude,
-            lat2 = current.latitude,
-            lng2 = current.longitude,
-        )
-        if (distanceMeters < 1.0) return 0.0
-        return GeoUtils.bearingDegrees(
-            lat1 = previous.latitude,
-            lng1 = previous.longitude,
-            lat2 = current.latitude,
-            lng2 = current.longitude,
-        )
+        return speedMps to bearingDegrees
     }
 
     @SuppressLint("MissingPermission")
     private fun applyPollingTier(tier: PollingTier) {
         if (tier == currentPollingTier) return
-        if (!hasFineLocationPermission()) return
+        if (!locationServiceController.hasFineLocationPermission()) return
 
         currentPollingTier = tier
         val request = LocationRequest.Builder(tier.priority, tier.intervalMillis)
@@ -577,13 +539,6 @@ class LocationMonitorService : Service() {
         stopSelf()
     }
 
-    private fun hasFineLocationPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
     companion object {
         const val ACTION_STOP_MONITORING = "dev.carloslira.cheguei.action.STOP_MONITORING"
         const val ACTION_INJECT_MOCK_LOCATION = "dev.carloslira.cheguei.action.INJECT_MOCK_LOCATION"
@@ -595,9 +550,7 @@ class LocationMonitorService : Service() {
         const val EXTRA_RESET_VALIDATOR = "extra_reset_validator"
         const val DR_ACTIVATION_DELAY_MS = 10_000L
         const val DR_STEP_INTERVAL_MS = 2_500L
-        const val DR_WAKE_LOCK_TIMEOUT_MS = 130_000L
         const val WEAK_SIGNAL_THRESHOLD_MS = 30_000L
-        private const val DR_WAKE_LOCK_TAG = "Cheguei:DeadReckoningWakeLock"
         private const val NANOS_PER_SECOND = 1_000_000_000.0
     }
 }

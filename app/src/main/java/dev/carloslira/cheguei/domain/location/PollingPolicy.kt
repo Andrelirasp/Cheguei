@@ -7,9 +7,6 @@ import dev.carloslira.cheguei.domain.model.TriggerMode
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Adaptive location polling tiers based on distance to the nearest active alarm perimeter.
- */
 enum class PollingTier(
     val priority: Int,
     val intervalMillis: Long,
@@ -32,10 +29,6 @@ enum class PollingTier(
     ),
 }
 
-/**
- * Selects the adaptive [PollingTier] from the remaining distance to an alarm's perimeter edge,
- * applying upward hysteresis so boundary oscillations do not repeatedly reconfigure location requests.
- */
 @Singleton
 class PollingPolicy @Inject constructor() {
 

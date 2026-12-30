@@ -1,6 +1,5 @@
 package dev.carloslira.cheguei.domain.geo
 
-import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -38,26 +37,12 @@ object GeoUtils {
         vertices: Int = DEFAULT_VERTICES,
     ): List<Pair<Double, Double>> {
         require(vertices >= 3) { "Circle polygon requires at least 3 vertices" }
-        val angularDistance = radiusMeters.coerceAtLeast(0) / EARTH_RADIUS_METERS
-        val latRad = Math.toRadians(centerLat)
-        val lngRad = Math.toRadians(centerLng)
-        val sinLat = sin(latRad)
-        val cosLat = cos(latRad)
-        val sinAngular = sin(angularDistance)
-        val cosAngular = cos(angularDistance)
-
+        val distanceMeters = radiusMeters.coerceAtLeast(0).toDouble()
         val ring = ArrayList<Pair<Double, Double>>(vertices + 1)
         for (i in 0 until vertices) {
-            val bearing = 2.0 * PI * i / vertices
-            val destLat = asin(
-                (sinLat * cosAngular + cosLat * sinAngular * cos(bearing)).coerceIn(-1.0, 1.0),
-            )
-            val destLng = lngRad + atan2(
-                sin(bearing) * sinAngular * cosLat,
-                cosAngular - sinLat * sin(destLat),
-            )
-            val normalizedLng = ((Math.toDegrees(destLng) + 540.0) % 360.0) - 180.0
-            ring.add(normalizedLng to Math.toDegrees(destLat))
+            val bearingDegrees = 360.0 * i / vertices
+            val (destLat, destLng) = destinationPoint(centerLat, centerLng, distanceMeters, bearingDegrees)
+            ring.add(destLng to destLat)
         }
         ring.add(ring.first())
         return ring
@@ -75,9 +60,11 @@ object GeoUtils {
 
         val y = sin(dLng) * cos(rLat2)
         val x = cos(rLat1) * sin(rLat2) - sin(rLat1) * cos(rLat2) * cos(dLng)
-        val rawDegrees = Math.toDegrees(atan2(y, x))
-        return ((rawDegrees % 360.0) + 360.0) % 360.0
+        return normalizeBearing(Math.toDegrees(atan2(y, x)))
     }
+
+    fun normalizeBearing(degrees: Double): Double =
+        ((degrees % 360.0) + 360.0) % 360.0
 
     fun destinationPoint(
         lat: Double,

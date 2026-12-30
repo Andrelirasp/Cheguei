@@ -20,5 +20,7 @@ interface AlarmRepository {
 
     suspend fun getScheduledAlarms(): List<LocationAlarm>
 
+    suspend fun hasEnabledAlarms(): Boolean
+
     suspend fun deleteById(id: Long)
 }

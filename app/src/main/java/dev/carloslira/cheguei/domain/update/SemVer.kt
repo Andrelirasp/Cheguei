@@ -1,8 +1,5 @@
 package dev.carloslira.cheguei.domain.update
 
-/**
- * Semantic version (major.minor.patch) parser and numeric comparator.
- */
 data class SemVer(
     val major: Int,
     val minor: Int,

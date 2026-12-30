@@ -6,10 +6,6 @@ import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import javax.inject.Inject
 
-/**
- * Lightweight location fix representation decoupled from Android [android.location.Location]
- * for deterministic JVM unit testing.
- */
 data class LocationFix(
     val latitude: Double,
     val longitude: Double,
@@ -19,18 +15,11 @@ data class LocationFix(
     val isEstimated: Boolean = false,
 )
 
-/**
- * Result of evaluating a [LocationFix] against active alarms in [TriggerValidator].
- */
 sealed interface ValidationResult {
     data object Rejected : ValidationResult
     data class Valid(val triggeredAlarms: List<LocationAlarm>) : ValidationResult
 }
 
-/**
- * Validates incoming location fixes for monotonic freshness, accuracy, and plausible speed,
- * requiring [REQUIRED_CONSECUTIVE_HITS] consecutive valid hits per alarm before confirming a trigger.
- */
 class TriggerValidator internal constructor(
     private val nowElapsedNanos: () -> Long,
 ) {

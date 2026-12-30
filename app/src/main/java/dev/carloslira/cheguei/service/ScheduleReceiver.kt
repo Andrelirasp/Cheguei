@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
-import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.MonitorState
 import dev.carloslira.cheguei.domain.schedule.ScheduleTransitionType
@@ -42,11 +41,6 @@ class ScheduleReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var alarmAudioController: AlarmAudioController
-
-    @Inject
-    lateinit var preferencesDataStore: PreferencesDataStore
-
-    internal var clock: () -> ZonedDateTime = { ZonedDateTime.now() }
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent == null) return
@@ -90,22 +84,14 @@ class ScheduleReceiver : BroadcastReceiver() {
 
         when (transitionType) {
             ScheduleTransitionType.START -> {
-                preferencesDataStore.clearScheduleSuppressedWindowStart(alarmId)
                 alarmRepository.armBySchedule(alarmId)
-                val started = locationServiceController.tryStartMonitoringFromSchedule()
-                if (!started) {
-                    monitoringNotificationHelper.showScheduleTapToStartNotification(alarm.label)
-                }
+                ensureMonitoringStartedOrNotify(alarm.label)
                 scheduleAlarmManager.scheduleForAlarm(alarm)
             }
 
             ScheduleTransitionType.END -> {
                 disarmAndClearTriggerIfNeeded(alarmId)
-                val hasActive = alarmRepository.observeAlarms().first().any { it.isEnabled }
-                if (!hasActive) {
-                    locationServiceController.syncMonitoring(false)
-                    monitoringNotificationHelper.cancelScheduleTapToStartNotification()
-                }
+                stopMonitoringIfNoActiveAlarms()
                 scheduleAlarmManager.scheduleForAlarm(alarm)
             }
         }
@@ -115,45 +101,39 @@ class ScheduleReceiver : BroadcastReceiver() {
         val scheduledAlarms = alarmRepository.getScheduledAlarms()
         scheduleAlarmManager.rescheduleAll(scheduledAlarms)
 
-        val now = clock()
+        val now = ZonedDateTime.now()
         var tapToStartLabel: String? = null
         for (alarm in scheduledAlarms) {
-            val windowStartMs = scheduleWindowCalculator.activeWindowStartMillis(
+            val insideWindow = scheduleWindowCalculator.isInsideWindow(
                 daysMask = alarm.scheduleDaysMask,
                 startMinutes = alarm.scheduleStartMinutes,
                 endMinutes = alarm.scheduleEndMinutes,
                 now = now,
             )
-            if (windowStartMs != null) {
-                if (!alarm.isEnabled) {
-                    val suppressedWindow = preferencesDataStore.getScheduleSuppressedWindowStart(alarm.id)
-                    if (suppressedWindow != windowStartMs) {
-                        if (suppressedWindow != null) {
-                            preferencesDataStore.clearScheduleSuppressedWindowStart(alarm.id)
-                        }
-                        alarmRepository.armBySchedule(alarm.id)
-                        tapToStartLabel = tapToStartLabel ?: alarm.label
-                    }
-                } else {
-                    tapToStartLabel = tapToStartLabel ?: alarm.label
-                }
-            } else {
-                preferencesDataStore.clearScheduleSuppressedWindowStart(alarm.id)
-                if (alarm.armedBySchedule) {
-                    disarmAndClearTriggerIfNeeded(alarm.id)
-                }
+            if (insideWindow && alarm.isEnabled) {
+                tapToStartLabel = tapToStartLabel ?: alarm.label
+            } else if (!insideWindow && alarm.armedBySchedule) {
+                disarmAndClearTriggerIfNeeded(alarm.id)
             }
         }
 
         val enabledAlarms = alarmRepository.observeAlarms().first().filter { it.isEnabled }
-        if (enabledAlarms.isNotEmpty() || tapToStartLabel != null) {
-            val started = locationServiceController.tryStartMonitoringFromSchedule()
-            if (!started) {
-                monitoringNotificationHelper.showScheduleTapToStartNotification(
-                    tapToStartLabel ?: enabledAlarms.first().label,
-                )
-            }
+        if (enabledAlarms.isNotEmpty()) {
+            ensureMonitoringStartedOrNotify(tapToStartLabel ?: enabledAlarms.first().label)
         } else {
+            locationServiceController.syncMonitoring(false)
+            monitoringNotificationHelper.cancelScheduleTapToStartNotification()
+        }
+    }
+
+    private fun ensureMonitoringStartedOrNotify(alarmLabel: String) {
+        if (!locationServiceController.tryStartMonitoringFromSchedule()) {
+            monitoringNotificationHelper.showScheduleTapToStartNotification(alarmLabel)
+        }
+    }
+
+    private suspend fun stopMonitoringIfNoActiveAlarms() {
+        if (!alarmRepository.hasEnabledAlarms()) {
             locationServiceController.syncMonitoring(false)
             monitoringNotificationHelper.cancelScheduleTapToStartNotification()
         }

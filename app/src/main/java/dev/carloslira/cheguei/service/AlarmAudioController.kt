@@ -29,10 +29,6 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Controls alarm audio playback on [AudioAttributes.USAGE_ALARM] with optional 6-second fade-in
- * and rhythmic [VibratorManager] / [Vibrator] haptic feedback.
- */
 @Singleton
 class AlarmAudioController internal constructor(
     private val audioPlayerFactory: AudioPlayerFactory,
@@ -202,6 +198,7 @@ class AlarmAudioController internal constructor(
         private var activeCallback: AudioDeviceCallback? = null
 
         override fun findConnectedHeadphoneId(): Int? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
             val outputs = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS) ?: return null
             return outputs.firstOrNull { isHeadphoneType(it.type) }?.id
         }
@@ -323,28 +320,11 @@ class AlarmAudioController internal constructor(
             initialVolume: Float,
             preferredDevice: AudioDeviceInfo?,
         ): Boolean {
-            for (uri in uris) {
-                var candidate: MediaPlayer? = null
-                try {
-                    candidate = MediaPlayer().apply {
-                        setAudioAttributes(attributes)
-                        setDataSource(context, uri)
-                        if (preferredDevice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            setPreferredDevice(preferredDevice)
-                        }
-                        isLooping = true
-                        prepare()
-                        setVolume(initialVolume, initialVolume)
-                        start()
-                    }
-                    mediaPlayer = candidate
-                    return true
-                } catch (_: Exception) {
-                    runCatching { candidate?.reset() }
-                    runCatching { candidate?.release() }
+            return uris.any { uri ->
+                prepareAndStartMediaPlayer(attributes, initialVolume, preferredDevice) {
+                    setDataSource(context, uri)
                 }
             }
-            return false
         }
 
         private fun startWithRawFallback(
@@ -353,25 +333,37 @@ class AlarmAudioController internal constructor(
             initialVolume: Float,
             preferredDevice: AudioDeviceInfo?,
         ): Boolean {
+            val afd = runCatching { context.resources.openRawResourceFd(rawResId) }.getOrNull()
+                ?: return false
+            return afd.use { descriptor ->
+                prepareAndStartMediaPlayer(attributes, initialVolume, preferredDevice) {
+                    setDataSource(
+                        descriptor.fileDescriptor,
+                        descriptor.startOffset,
+                        descriptor.length,
+                    )
+                }
+            }
+        }
+
+        private fun prepareAndStartMediaPlayer(
+            attributes: AudioAttributes,
+            initialVolume: Float,
+            preferredDevice: AudioDeviceInfo?,
+            configureSource: MediaPlayer.() -> Unit,
+        ): Boolean {
             var candidate: MediaPlayer? = null
             return try {
-                val afd = context.resources.openRawResourceFd(rawResId) ?: return false
-                afd.use { descriptor ->
-                    candidate = MediaPlayer().apply {
-                        setAudioAttributes(attributes)
-                        setDataSource(
-                            descriptor.fileDescriptor,
-                            descriptor.startOffset,
-                            descriptor.length,
-                        )
-                        if (preferredDevice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            setPreferredDevice(preferredDevice)
-                        }
-                        isLooping = true
-                        prepare()
-                        setVolume(initialVolume, initialVolume)
-                        start()
+                candidate = MediaPlayer().apply {
+                    setAudioAttributes(attributes)
+                    configureSource()
+                    if (preferredDevice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        setPreferredDevice(preferredDevice)
                     }
+                    isLooping = true
+                    prepare()
+                    setVolume(initialVolume, initialVolume)
+                    start()
                 }
                 mediaPlayer = candidate
                 true

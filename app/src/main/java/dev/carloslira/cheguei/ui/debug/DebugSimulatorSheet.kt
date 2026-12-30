@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import dev.carloslira.cheguei.domain.geo.GeoUtils
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -208,7 +209,7 @@ fun DebugSimulatorSheet(
                     onClick = {
                         val lat = latText.trim().replace(',', '.').toDoubleOrNull()
                         val lng = lngText.trim().replace(',', '.').toDoubleOrNull()
-                        if (lat == null || lng == null || !MockRouteSimulator.isValidCoordinate(lat, lng)) {
+                        if (lat == null || lng == null || !GeoUtils.isValidCoordinate(lat, lng)) {
                             coordinateError = true
                             return@FilledTonalButton
                         }

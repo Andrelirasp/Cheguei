@@ -16,14 +16,10 @@ import dev.carloslira.cheguei.MainActivity
 import dev.carloslira.cheguei.R
 import dev.carloslira.cheguei.domain.geo.formatDistance
 import dev.carloslira.cheguei.domain.model.TriggerMode
+import dev.carloslira.cheguei.ui.trigger.AlarmTriggerActivity
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Manages notification channels, persistent foreground monitoring notifications with the
- * "Parar monitoramento" action, and silent [NotificationCompat.Builder.setFullScreenIntent]
- * arrival alarm notifications.
- */
 @Singleton
 class MonitoringNotificationHelper @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -32,9 +28,12 @@ class MonitoringNotificationHelper @Inject constructor(
         get() = context.getSystemService(NotificationManager::class.java)
 
     private var lastMonitoringText: String? = null
+    private var channelsEnsured: Boolean = false
 
     fun ensureChannels() {
+        if (channelsEnsured) return
         val manager = notificationManager ?: return
+        channelsEnsured = true
         manager.deleteNotificationChannel(LEGACY_CHANNEL_ID_ARRIVAL)
 
         val monitoringChannel = NotificationChannel(
@@ -205,13 +204,13 @@ class MonitoringNotificationHelper @Inject constructor(
         label: String,
         triggerMode: TriggerMode,
     ): PendingIntent {
-        val intent = Intent().apply {
-            setClassName(context.packageName, ALARM_TRIGGER_ACTIVITY_CLASS)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_ALARM_ID, alarmId)
-            putExtra(EXTRA_ALARM_LABEL, label)
-            putExtra(EXTRA_TRIGGER_MODE, triggerMode.name)
-        }
+        val intent = AlarmTriggerActivity.createIntent(
+            context = context,
+            alarmId = alarmId,
+            label = label,
+            triggerMode = triggerMode,
+            newTask = true,
+        )
         return PendingIntent.getActivity(
             context,
             notificationIdForArrival(alarmId),
@@ -264,10 +263,6 @@ class MonitoringNotificationHelper @Inject constructor(
         const val CHANNEL_ID_ARRIVAL_ALARM = "arrival_alarm_channel"
         const val NOTIFICATION_ID_MONITORING = 1001
         const val NOTIFICATION_ID_SCHEDULE_TAP_TO_START = 1002
-        const val ALARM_TRIGGER_ACTIVITY_CLASS = "dev.carloslira.cheguei.ui.trigger.AlarmTriggerActivity"
-        const val EXTRA_ALARM_ID = "extra_alarm_id"
-        const val EXTRA_ALARM_LABEL = "extra_alarm_label"
-        const val EXTRA_TRIGGER_MODE = "extra_trigger_mode"
         private const val NOTIFICATION_ID_ARRIVAL_BASE = 2000
         private const val REQUEST_CODE_OPEN_APP = 100
         private const val REQUEST_CODE_STOP_MONITORING = 101

@@ -11,19 +11,18 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.carloslira.cheguei.data.geo.AddressSearchResult
 import dev.carloslira.cheguei.data.geo.ReverseGeocoder
-import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
+import dev.carloslira.cheguei.domain.model.AlarmConstraints
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.TriggerMode
 import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
 import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.service.ScheduleAlarmManager
+import dev.carloslira.cheguei.ui.permissions.hasMonitoringPermissions
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
@@ -32,7 +31,6 @@ import javax.inject.Inject
 @HiltViewModel
 class AlarmEditorViewModel internal constructor(
     private val alarmRepository: AlarmRepository,
-    private val preferencesDataStore: PreferencesDataStore,
     private val reverseGeocoder: ReverseGeocoder,
     private val locationServiceController: LocationServiceController,
     private val scheduleAlarmManager: ScheduleAlarmManager,
@@ -45,7 +43,6 @@ class AlarmEditorViewModel internal constructor(
     @Inject
     constructor(
         alarmRepository: AlarmRepository,
-        preferencesDataStore: PreferencesDataStore,
         reverseGeocoder: ReverseGeocoder,
         locationServiceController: LocationServiceController,
         scheduleAlarmManager: ScheduleAlarmManager,
@@ -53,17 +50,13 @@ class AlarmEditorViewModel internal constructor(
         @ApplicationContext context: Context,
     ) : this(
         alarmRepository = alarmRepository,
-        preferencesDataStore = preferencesDataStore,
         reverseGeocoder = reverseGeocoder,
         locationServiceController = locationServiceController,
         scheduleAlarmManager = scheduleAlarmManager,
         scheduleWindowCalculator = scheduleWindowCalculator,
         clock = { ZonedDateTime.now() },
         hasLocationPermissionProvider = {
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-            ) == PackageManager.PERMISSION_GRANTED
+            hasMonitoringPermissions(context)
         },
         lastKnownLocationProvider = {
             readLastKnownLocation(context)
@@ -86,13 +79,10 @@ class AlarmEditorViewModel internal constructor(
         openJob = viewModelScope.launch {
             when (target) {
                 is EditorTarget.Create -> {
-                    val defaultRadius = preferencesDataStore.defaultRadiusMeters.first()
-                        .coerceIn(
-                            AlarmEditorUiState.MIN_RADIUS_METERS,
-                            AlarmEditorUiState.MAX_RADIUS_METERS,
-                        )
-                    val gradualVolume = preferencesDataStore.gradualVolumeDefault.first()
-                    val vibrationEnabled = preferencesDataStore.vibrationDefault.first()
+                    val defaultRadius = AlarmConstraints.DEFAULT_RADIUS_METERS.coerceIn(
+                        AlarmEditorUiState.MIN_RADIUS_METERS,
+                        AlarmEditorUiState.MAX_RADIUS_METERS,
+                    )
 
                     val initialCoords = if (hasPermission) {
                         lastKnownLocationProvider()
@@ -106,8 +96,8 @@ class AlarmEditorViewModel internal constructor(
                         latitude = lat,
                         longitude = lng,
                         radiusMeters = defaultRadius,
-                        gradualVolume = gradualVolume,
-                        vibrationEnabled = vibrationEnabled,
+                        gradualVolume = true,
+                        vibrationEnabled = true,
                         isEnabled = true,
                         hasLocationPermission = hasPermission,
                     )
@@ -382,10 +372,7 @@ class AlarmEditorViewModel internal constructor(
                 val savedId = alarmRepository.upsert(alarm)
                 val savedAlarm = alarm.copy(id = if (alarm.id == 0L) savedId else alarm.id)
                 scheduleAlarmManager.scheduleForAlarm(savedAlarm)
-                val hasActiveAlarms = finalEnabled ||
-                    alarmRepository.observeAlarms().firstOrNull().orEmpty()
-                        .any { it.id != savedAlarm.id && it.isEnabled }
-                locationServiceController.syncMonitoring(hasActiveAlarms)
+                locationServiceController.syncMonitoring(alarmRepository.hasEnabledAlarms())
                 onSaved()
             } finally {
                 _uiState.update { it.copy(isSaving = false) }
@@ -417,9 +404,7 @@ class AlarmEditorViewModel internal constructor(
             try {
                 alarmRepository.deleteById(alarmId)
                 scheduleAlarmManager.cancelForAlarm(alarmId)
-                val hasActiveAlarms = alarmRepository.observeAlarms().firstOrNull().orEmpty()
-                    .any { it.id != alarmId && it.isEnabled }
-                locationServiceController.syncMonitoring(hasActiveAlarms)
+                locationServiceController.syncMonitoring(alarmRepository.hasEnabledAlarms())
                 onDeleted()
             } finally {
                 _uiState.update { it.copy(isDeleting = false) }

@@ -82,11 +82,6 @@ class UpdateRepository internal constructor(
         preferencesDataStore.setDismissedUpdateVersion(tagName)
     }
 
-    fun getVerifiedCachedApk(): File? {
-        val apkFile = File(updatesDirProvider(), FINAL_APK_FILE_NAME)
-        return apkFile.takeIf { it.exists() && it.isFile && it.length() > 0L }
-    }
-
     fun downloadAndVerify(release: ReleaseInfo): Flow<UpdateDownloadState> = flow {
         val updatesDir = updatesDirProvider()
         cleanDirectory(updatesDir)

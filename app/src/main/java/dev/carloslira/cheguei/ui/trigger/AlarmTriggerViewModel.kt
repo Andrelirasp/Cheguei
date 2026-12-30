@@ -3,9 +3,7 @@ package dev.carloslira.cheguei.ui.trigger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
-import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
 import dev.carloslira.cheguei.service.AlarmAudioController
 import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.service.MonitorStateHolder
@@ -14,47 +12,17 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
-import java.time.ZonedDateTime
 import javax.inject.Inject
 
-/**
- * Orchestrates safe alarm dismissal when the user completes [SlideToDismiss]:
- * stops audio/vibration, cancels the arrival notification, disables the alarm in Room,
- * syncs the foreground service, and resets [MonitorStateHolder].
- */
 @HiltViewModel
-class AlarmTriggerViewModel internal constructor(
+class AlarmTriggerViewModel @Inject constructor(
     private val alarmRepository: AlarmRepository,
     private val alarmAudioController: AlarmAudioController,
     private val monitoringNotificationHelper: MonitoringNotificationHelper,
     private val locationServiceController: LocationServiceController,
     private val monitorStateHolder: MonitorStateHolder,
-    private val preferencesDataStore: PreferencesDataStore,
-    private val scheduleWindowCalculator: ScheduleWindowCalculator = ScheduleWindowCalculator(),
-    private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) : ViewModel() {
-
-    @Inject
-    constructor(
-        alarmRepository: AlarmRepository,
-        alarmAudioController: AlarmAudioController,
-        monitoringNotificationHelper: MonitoringNotificationHelper,
-        locationServiceController: LocationServiceController,
-        monitorStateHolder: MonitorStateHolder,
-        preferencesDataStore: PreferencesDataStore,
-        scheduleWindowCalculator: ScheduleWindowCalculator,
-    ) : this(
-        alarmRepository = alarmRepository,
-        alarmAudioController = alarmAudioController,
-        monitoringNotificationHelper = monitoringNotificationHelper,
-        locationServiceController = locationServiceController,
-        monitorStateHolder = monitorStateHolder,
-        preferencesDataStore = preferencesDataStore,
-        scheduleWindowCalculator = scheduleWindowCalculator,
-        clock = { ZonedDateTime.now() },
-    )
 
     private val _isDismissed = MutableStateFlow(false)
     val isDismissed: StateFlow<Boolean> = _isDismissed.asStateFlow()
@@ -94,25 +62,9 @@ class AlarmTriggerViewModel internal constructor(
 
         viewModelScope.launch {
             if (disableInRepo && alarmId > 0L) {
-                val alarm = alarmRepository.getById(alarmId)
                 alarmRepository.setEnabled(alarmId, false)
-                if (alarm?.scheduleEnabled == true) {
-                    val windowStartMs = scheduleWindowCalculator.activeWindowStartMillis(
-                        daysMask = alarm.scheduleDaysMask,
-                        startMinutes = alarm.scheduleStartMinutes,
-                        endMinutes = alarm.scheduleEndMinutes,
-                        now = clock(),
-                    )
-                    if (windowStartMs != null) {
-                        preferencesDataStore.setScheduleSuppressedWindowStart(alarmId, windowStartMs)
-                    }
-                }
             }
-            val hasOtherActive = alarmRepository.observeAlarms()
-                .firstOrNull()
-                .orEmpty()
-                .any { it.id != alarmId && it.isEnabled }
-            locationServiceController.syncMonitoring(hasOtherActive)
+            locationServiceController.syncMonitoring(alarmRepository.hasEnabledAlarms())
             monitorStateHolder.reset()
             _isDismissed.value = true
         }

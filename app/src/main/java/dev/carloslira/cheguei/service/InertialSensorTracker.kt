@@ -10,12 +10,6 @@ import android.os.Looper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
-/**
- * Lazy, timeout-bounded wrapper around Android [SensorManager] for tunnel dead-reckoning.
- * Registers [Sensor.TYPE_LINEAR_ACCELERATION] and [Sensor.TYPE_GAME_ROTATION_VECTOR]
- * (falling back to [Sensor.TYPE_ROTATION_VECTOR]) at [SensorManager.SENSOR_DELAY_UI] with
- * batching latency [MAX_REPORT_LATENCY_US] only while dead-reckoning is active.
- */
 class InertialSensorTracker internal constructor(
     private val sensorManager: SensorManager?,
     private val azimuthExtractor: (FloatArray) -> Double? = ::extractAzimuthDegrees,
@@ -69,41 +63,27 @@ class InertialSensorTracker internal constructor(
         lastAzimuthDegrees = null
         isRunning = true
 
-        if (linearAccelSensor != null) {
-            if (mainHandler != null) {
-                manager.registerListener(
-                    sensorListener,
-                    linearAccelSensor,
-                    SAMPLING_PERIOD_US,
-                    MAX_REPORT_LATENCY_US,
-                    mainHandler,
-                )
-            } else {
-                manager.registerListener(
-                    sensorListener,
-                    linearAccelSensor,
-                    SAMPLING_PERIOD_US,
-                    MAX_REPORT_LATENCY_US,
-                )
-            }
-        }
-        if (rotationSensor != null) {
-            if (mainHandler != null) {
-                manager.registerListener(
-                    sensorListener,
-                    rotationSensor,
-                    SAMPLING_PERIOD_US,
-                    MAX_REPORT_LATENCY_US,
-                    mainHandler,
-                )
-            } else {
-                manager.registerListener(
-                    sensorListener,
-                    rotationSensor,
-                    SAMPLING_PERIOD_US,
-                    MAX_REPORT_LATENCY_US,
-                )
-            }
+        registerSensor(manager, linearAccelSensor)
+        registerSensor(manager, rotationSensor)
+    }
+
+    private fun registerSensor(manager: SensorManager, sensor: Sensor?) {
+        if (sensor == null) return
+        if (mainHandler != null) {
+            manager.registerListener(
+                sensorListener,
+                sensor,
+                SAMPLING_PERIOD_US,
+                MAX_REPORT_LATENCY_US,
+                mainHandler,
+            )
+        } else {
+            manager.registerListener(
+                sensorListener,
+                sensor,
+                SAMPLING_PERIOD_US,
+                MAX_REPORT_LATENCY_US,
+            )
         }
     }
 

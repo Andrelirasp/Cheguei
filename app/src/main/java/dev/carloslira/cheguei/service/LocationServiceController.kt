@@ -9,10 +9,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Coordinates foreground-safe start and stop of [LocationMonitorService] based on active alarm state
- * and runtime `ACCESS_FINE_LOCATION` permission.
- */
 @Singleton
 class LocationServiceController internal constructor(
     private val hasLocationPermission: () -> Boolean,

@@ -13,7 +13,6 @@ import dev.carloslira.cheguei.service.LocationServiceController
 import dev.carloslira.cheguei.service.MonitoringNotificationHelper
 import dev.carloslira.cheguei.ui.home.HomeScreen
 import dev.carloslira.cheguei.ui.theme.ChegueiTheme
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -46,11 +45,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         monitoringNotificationHelper.cancelScheduleTapToStartNotification()
         lifecycleScope.launch {
-            val hasEnabledAlarms = alarmRepository.observeAlarms()
-                .firstOrNull()
-                .orEmpty()
-                .any { it.isEnabled }
-            locationServiceController.syncMonitoring(hasEnabledAlarms)
+            locationServiceController.syncMonitoring(alarmRepository.hasEnabledAlarms())
         }
     }
 }
