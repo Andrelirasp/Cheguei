@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.1
-milestone_name: Fone, Auto-Update & Agenda
-status: completed
-stopped_at: Phase 8 complete — all phases complete
-last_updated: "2026-12-30T02:09:32.448Z"
+milestone: v2.0
+milestone_name: Túneis & Resiliência
+status: planning
+last_updated: "2026-12-30T02:34:27.344Z"
 last_activity: 2026-12-29
-last_activity_desc: Milestone v1.1 completed and archived
-state_head: c565c1f59ee5f1f1c79857acfd7d7d0ed89c5957
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 8
-  completed_plans: 8
-  percent: 100
-current_phase: 8
-current_phase_name: GitHub Releases In-App Auto-Update
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -30,10 +25,11 @@ See: .planning/PROJECT.md (updated 2026-12-29)
 
 ## Current Position
 
-Phase: Milestone v1.1 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-29 — Milestone v1.1 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-29 — Milestone v2.0 started
+
 
 ## Performance Metrics
 

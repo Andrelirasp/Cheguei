@@ -8,9 +8,13 @@
 
 **Absolute reliability on arrival without battery drain or false triggers:** When a user activates an alarm and closes their eyes, the app must reliably monitor their location in the background and wake them on time—even on locked screens and in silent/DND mode.
 
-## Next Milestone: v2.0
+## Current Milestone: v2.0 Túneis & Resiliência
 
-**Goal:** Confiabilidade subterrânea e resiliência de sinal em túneis/metrô (`LOC-V2-01`), além de publicação contínua via GitHub Releases.
+**Goal:** Manter a confiabilidade de chegada em túneis/metrô com *dead-reckoning* inercial e fechar os *edge cases* de agendamento em segundo plano.
+
+**Target features:**
+- **`LOC-V2-01`:** Estimativa de posição em perda de GPS (túneis/metrô) usando sensores inerciais, última velocidade conhecida e direção (*heading*), com proteção contra deriva e falsos disparos.
+- **`SCHED-03`:** Hardening de agenda (`ScheduleReceiver.kt`): encerramento explícito de áudio no `END` em cenário multi-alarme e arme retroativo no boot/mudança de hora dentro da janela.
 
 ## Requirements
 
@@ -29,6 +33,7 @@
 ### Active
 
 - [ ] **LOC-V2-01:** Tunnel/subway dead-reckoning using inertial sensors, last known speed, and heading.
+- [ ] **SCHED-03:** Multi-alarm schedule `END` explicit audio stop and mid-window `BOOT_COMPLETED` / time-change retroactive arming.
 
 ### Out of Scope
 
@@ -97,4 +102,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-29 after v1.1 milestone*
+*Last updated: 2026-12-29 for milestone v2.0*
