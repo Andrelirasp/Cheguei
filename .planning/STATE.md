@@ -2,11 +2,13 @@
 gsd_state_version: "1.0"
 milestone: v2.0
 milestone_name: Túneis & Resiliência
-status: planning
-last_updated: "2026-12-30T02:34:27.344Z"
-last_activity: 2026-12-29
+status: ready
+roadmap_exists: true
+current_phase: 9
+last_updated: "2026-12-30T02:41:04Z"
+last_activity: 2026-12-30
 progress:
-  total_phases: 0
+  total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,15 +22,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-29)
 
 **Core value:** Absolute reliability on arrival without battery drain or false triggers — wake the user on time, even on locked screens and in silent/DND mode.
-**Current focus:** Planning next milestone (v2.0)
+**Current focus:** Phase 9 — ScheduleReceiver Hardening (v2.0)
 **Closeout note:** `v1.1` closed via `override_closeout` (Phases 6–7 `verification_status: stale` from cross-phase shared file edits; superseded by `v1.1-MILESTONE-AUDIT.md` `tech_debt` 9/9 satisfied).
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 9 of 11 (ScheduleReceiver Hardening)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-29 — Milestone v2.0 started
+Status: Ready to plan
+Last activity: 2026-12-30 — v2.0 roadmap created (Phases 9–11)
 
 
 ## Performance Metrics
@@ -94,4 +96,4 @@ Resume file: .planning/phases/07-recurring-commute-schedules/07-CONTEXT.md
 ## Operator Next Steps
 
 
-- Start the next milestone with /gsd-new-milestone
+- Plan Phase 9 with /gsd-plan-phase 9

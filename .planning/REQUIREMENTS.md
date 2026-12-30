@@ -40,17 +40,17 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| SCHED-03 | Pending | Pending |
-| SCHED-04 | Pending | Pending |
-| LOC-V2-01 | Pending | Pending |
-| LOC-V2-02 | Pending | Pending |
-| LOC-V2-03 | Pending | Pending |
-| LOC-V2-04 | Pending | Pending |
+| SCHED-03 | Phase 9 | Pending |
+| SCHED-04 | Phase 9 | Pending |
+| LOC-V2-01 | Phase 10 | Pending |
+| LOC-V2-02 | Phase 10 | Pending |
+| LOC-V2-03 | Phase 11 | Pending |
+| LOC-V2-04 | Phase 11 | Pending |
 
 **Coverage:**
 - v2.0 requirements: 6 total
-- Mapped to phases: 0
-- Unmapped: 6
+- Mapped to phases: 6
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-29*
