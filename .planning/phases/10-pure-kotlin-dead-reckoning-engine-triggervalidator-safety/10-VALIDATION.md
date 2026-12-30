@@ -1,7 +1,7 @@
 ---
 phase: 10-pure-kotlin-dead-reckoning-engine-triggervalidator-safety
 slug: pure-kotlin-dead-reckoning-engine-triggervalidator-safety
-status: draft
+status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: 2026-12-30
@@ -38,9 +38,9 @@ created: 2026-12-30
 
 | Task ID | Plan | Wave | Requirement | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|-----------|-------------------|-------------|--------|
-| 10-01-01 | 01 | 1 | LOC-V2-01, LOC-V2-02 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.domain.location.DeadReckoningEstimatorTest"` | ❌ W0 (created in Task 1) | ⬜ pending |
-| 10-01-02 | 01 | 1 | LOC-V2-01 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.domain.geo.GeoUtilsTest" --tests "dev.carloslira.cheguei.domain.location.DeadReckoningEstimatorTest"` | ✅ | ⬜ pending |
-| 10-01-03 | 01 | 1 | LOC-V2-01, LOC-V2-02 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` | ✅ | ⬜ pending |
+| 10-01-01 | 01 | 1 | LOC-V2-01, LOC-V2-02 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.domain.location.DeadReckoningEstimatorTest"` | ✅ | ✅ green |
+| 10-01-02 | 01 | 1 | LOC-V2-01 | unit | `./gradlew :app:testDebugUnitTest --tests "dev.carloslira.cheguei.domain.geo.GeoUtilsTest" --tests "dev.carloslira.cheguei.domain.location.DeadReckoningEstimatorTest"` | ✅ | ✅ green |
+| 10-01-03 | 01 | 1 | LOC-V2-01, LOC-V2-02 | unit | `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --rerun-tasks` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -67,4 +67,4 @@ All Phase 10 behaviors (`GeoUtils`, `DeadReckoningEstimator`, and `TriggerValida
 - [x] Feedback latency < 20s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** draft
+**Approval:** validated (2026-12-30)
