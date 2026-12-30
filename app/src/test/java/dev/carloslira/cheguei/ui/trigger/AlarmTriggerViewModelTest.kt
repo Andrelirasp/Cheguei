@@ -1,5 +1,6 @@
 package dev.carloslira.cheguei.ui.trigger
 
+import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
@@ -37,6 +38,7 @@ class AlarmTriggerViewModelTest {
     private lateinit var monitoringNotificationHelper: MonitoringNotificationHelper
     private lateinit var locationServiceController: LocationServiceController
     private lateinit var monitorStateHolder: MonitorStateHolder
+    private lateinit var preferencesDataStore: PreferencesDataStore
     private lateinit var alarmsFlow: MutableStateFlow<List<LocationAlarm>>
 
     @Before
@@ -48,6 +50,7 @@ class AlarmTriggerViewModelTest {
         monitoringNotificationHelper = mockk(relaxed = true)
         locationServiceController = mockk(relaxed = true)
         monitorStateHolder = MonitorStateHolder()
+        preferencesDataStore = mockk(relaxed = true)
 
         every { alarmRepository.observeAlarms() } returns alarmsFlow
         coEvery { alarmRepository.setEnabled(any(), any()) } returns Unit
@@ -64,6 +67,7 @@ class AlarmTriggerViewModelTest {
         monitoringNotificationHelper = monitoringNotificationHelper,
         locationServiceController = locationServiceController,
         monitorStateHolder = monitorStateHolder,
+        preferencesDataStore = preferencesDataStore,
     )
 
     private fun sampleAlarm(id: Long, label: String, isEnabled: Boolean) = LocationAlarm(

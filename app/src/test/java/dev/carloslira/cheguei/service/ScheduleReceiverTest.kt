@@ -145,13 +145,13 @@ class ScheduleReceiverTest {
         val alarm = scheduledAlarm(id = 42L, armedBySchedule = true)
         coEvery { alarmRepository.getScheduledAlarms() } returns listOf(alarm)
         every {
-            scheduleWindowCalculator.isInsideWindow(
+            scheduleWindowCalculator.activeWindowStartMillis(
                 daysMask = any(),
                 startMinutes = any(),
                 endMinutes = any(),
                 now = any(),
             )
-        } returns false
+        } returns null
         monitorStateHolder.update(
             MonitorState.Triggered(
                 alarmId = 42L,
