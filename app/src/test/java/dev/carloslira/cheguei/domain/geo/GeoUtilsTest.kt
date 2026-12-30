@@ -72,4 +72,49 @@ class GeoUtilsTest {
         assertFalse(GeoUtils.isValidCoordinate(91.0, 0.0))
         assertFalse(GeoUtils.isValidCoordinate(0.0, 181.0))
     }
+
+    @Test
+    fun `bearingDegrees returns cardinal azimuths accurately`() {
+        val lat = -23.5505
+        val lng = -46.6333
+
+        val north = GeoUtils.bearingDegrees(lat, lng, lat + 0.01, lng)
+        val east = GeoUtils.bearingDegrees(lat, lng, lat, lng + 0.01)
+        val south = GeoUtils.bearingDegrees(lat, lng, lat - 0.01, lng)
+        val west = GeoUtils.bearingDegrees(lat, lng, lat, lng - 0.01)
+
+        assertEquals(0.0, north, 0.5)
+        assertEquals(90.0, east, 0.5)
+        assertEquals(180.0, south, 0.5)
+        assertEquals(270.0, west, 0.5)
+    }
+
+    @Test
+    fun `destinationPoint round-trips with distanceMeters and bearingDegrees`() {
+        val startLat = -23.5505
+        val startLng = -46.6333
+        val targetDistance = 500.0
+        val targetBearing = 135.0
+
+        val (destLat, destLng) = GeoUtils.destinationPoint(
+            lat = startLat,
+            lng = startLng,
+            distanceMeters = targetDistance,
+            bearingDegrees = targetBearing,
+        )
+
+        val actualDistance = GeoUtils.distanceMeters(startLat, startLng, destLat, destLng)
+        val actualBearing = GeoUtils.bearingDegrees(startLat, startLng, destLat, destLng)
+
+        assertEquals(targetDistance.toFloat(), actualDistance, 1.0f)
+        assertEquals(targetBearing, actualBearing, 0.5)
+    }
+
+    @Test
+    fun `destinationPoint returns unchanged coordinates for non-positive distance`() {
+        val lat = -23.5505
+        val lng = -46.6333
+        assertEquals(lat to lng, GeoUtils.destinationPoint(lat, lng, 0.0, 90.0))
+        assertEquals(lat to lng, GeoUtils.destinationPoint(lat, lng, -10.0, 90.0))
+    }
 }
