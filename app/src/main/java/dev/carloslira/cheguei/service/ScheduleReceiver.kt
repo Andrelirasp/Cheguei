@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dagger.hilt.android.AndroidEntryPoint
+import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.MonitorState
 import dev.carloslira.cheguei.domain.schedule.ScheduleTransitionType
@@ -38,6 +39,12 @@ class ScheduleReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var monitorStateHolder: MonitorStateHolder
+
+    @Inject
+    lateinit var alarmAudioController: AlarmAudioController
+
+    @Inject
+    lateinit var preferencesDataStore: PreferencesDataStore
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent == null) return
@@ -139,6 +146,7 @@ class ScheduleReceiver : BroadcastReceiver() {
         alarmRepository.disarmIfArmedBySchedule(alarmId)
         val triggered = monitorStateHolder.state.value as? MonitorState.Triggered
         if (triggered?.alarmId == alarmId) {
+            alarmAudioController.stop()
             monitoringNotificationHelper.cancelArrivalNotification(alarmId)
             monitorStateHolder.reset()
         }

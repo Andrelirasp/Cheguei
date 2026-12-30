@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.carloslira.cheguei.domain.model.AlarmConstraints
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -62,6 +63,28 @@ class PreferencesDataStore @Inject constructor(
             }
         }
     }
+
+    suspend fun setScheduleSuppressedWindowStart(alarmId: Long, windowStartEpochMs: Long) {
+        val key = scheduleSuppressedWindowKey(alarmId)
+        dataStore.edit { prefs ->
+            prefs[key] = windowStartEpochMs
+        }
+    }
+
+    suspend fun getScheduleSuppressedWindowStart(alarmId: Long): Long? {
+        val key = scheduleSuppressedWindowKey(alarmId)
+        return dataStore.data.first()[key]
+    }
+
+    suspend fun clearScheduleSuppressedWindowStart(alarmId: Long) {
+        val key = scheduleSuppressedWindowKey(alarmId)
+        dataStore.edit { prefs ->
+            prefs.remove(key)
+        }
+    }
+
+    private fun scheduleSuppressedWindowKey(alarmId: Long) =
+        longPreferencesKey("schedule_suppressed_window_$alarmId")
 
     companion object {
         private val KEY_DEFAULT_RADIUS_METERS = intPreferencesKey("default_radius_meters")

@@ -1,6 +1,7 @@
 package dev.carloslira.cheguei.service
 
 import android.content.Intent
+import dev.carloslira.cheguei.data.local.PreferencesDataStore
 import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.domain.model.LocationAlarm
 import dev.carloslira.cheguei.domain.model.MonitorState
@@ -27,6 +28,8 @@ class ScheduleReceiverTest {
     private lateinit var monitoringNotificationHelper: MonitoringNotificationHelper
     private lateinit var scheduleWindowCalculator: ScheduleWindowCalculator
     private lateinit var monitorStateHolder: MonitorStateHolder
+    private lateinit var alarmAudioController: AlarmAudioController
+    private lateinit var preferencesDataStore: PreferencesDataStore
     private lateinit var receiver: ScheduleReceiver
 
     @Before
@@ -37,6 +40,8 @@ class ScheduleReceiverTest {
         monitoringNotificationHelper = mockk(relaxed = true)
         scheduleWindowCalculator = mockk(relaxed = true)
         monitorStateHolder = MonitorStateHolder()
+        alarmAudioController = mockk(relaxed = true)
+        preferencesDataStore = mockk(relaxed = true)
 
         receiver = ScheduleReceiver().apply {
             this.alarmRepository = this@ScheduleReceiverTest.alarmRepository
@@ -45,6 +50,8 @@ class ScheduleReceiverTest {
             this.monitoringNotificationHelper = this@ScheduleReceiverTest.monitoringNotificationHelper
             this.scheduleWindowCalculator = this@ScheduleReceiverTest.scheduleWindowCalculator
             this.monitorStateHolder = this@ScheduleReceiverTest.monitorStateHolder
+            this.alarmAudioController = this@ScheduleReceiverTest.alarmAudioController
+            this.preferencesDataStore = this@ScheduleReceiverTest.preferencesDataStore
         }
 
         coEvery { alarmRepository.disarmIfArmedBySchedule(any()) } returns Unit
@@ -105,8 +112,32 @@ class ScheduleReceiverTest {
         receiver.handleIntent(transitionEndIntent(42L))
 
         coVerify(exactly = 1) { alarmRepository.disarmIfArmedBySchedule(42L) }
+        verify(exactly = 0) { alarmAudioController.stop() }
         verify(exactly = 0) { monitoringNotificationHelper.cancelArrivalNotification(any()) }
         assertEquals(otherTriggered, monitorStateHolder.state.value)
+    }
+
+    @Test
+    fun `END transition stops AlarmAudioController even when another alarm remains enabled`() = runTest {
+        val alarm = scheduledAlarm(id = 42L)
+        val otherEnabledAlarm = scheduledAlarm(id = 99L, armedBySchedule = false).copy(isEnabled = true)
+        coEvery { alarmRepository.getById(42L) } returns alarm
+        every { alarmRepository.observeAlarms() } returns flowOf(listOf(otherEnabledAlarm))
+        monitorStateHolder.update(
+            MonitorState.Triggered(
+                alarmId = 42L,
+                label = "Trabalho",
+                triggerMode = TriggerMode.ENTER,
+            ),
+        )
+
+        receiver.handleIntent(transitionEndIntent(42L))
+
+        coVerify(exactly = 1) { alarmRepository.disarmIfArmedBySchedule(42L) }
+        verify(exactly = 1) { alarmAudioController.stop() }
+        verify(exactly = 1) { monitoringNotificationHelper.cancelArrivalNotification(42L) }
+        verify(exactly = 0) { locationServiceController.syncMonitoring(false) }
+        assertEquals(MonitorState.Idle, monitorStateHolder.state.value)
     }
 
     @Test
