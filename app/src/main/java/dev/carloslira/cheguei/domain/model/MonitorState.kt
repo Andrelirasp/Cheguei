@@ -9,6 +9,7 @@ sealed interface MonitorState {
         val activeAlarmsCount: Int,
         val remainingMeters: Float,
         val isWeakSignal: Boolean = false,
+        val isDeadReckoning: Boolean = false,
     ) : MonitorState
 
     data class Triggered(

@@ -63,12 +63,14 @@ class MonitoringNotificationHelper @Inject constructor(
         label: String,
         remainingMeters: Float?,
         isWeakSignal: Boolean,
+        isDeadReckoning: Boolean = false,
     ): Notification {
         ensureChannels()
         val contentText = formatMonitoringText(
             label = label,
             remainingMeters = remainingMeters,
             isWeakSignal = isWeakSignal,
+            isDeadReckoning = isDeadReckoning,
         )
         lastMonitoringText = contentText
 
@@ -93,11 +95,13 @@ class MonitoringNotificationHelper @Inject constructor(
         label: String,
         remainingMeters: Float?,
         isWeakSignal: Boolean,
+        isDeadReckoning: Boolean = false,
     ) {
         val contentText = formatMonitoringText(
             label = label,
             remainingMeters = remainingMeters,
             isWeakSignal = isWeakSignal,
+            isDeadReckoning = isDeadReckoning,
         )
         if (contentText == lastMonitoringText) {
             return
@@ -109,6 +113,7 @@ class MonitoringNotificationHelper @Inject constructor(
             label = label,
             remainingMeters = remainingMeters,
             isWeakSignal = isWeakSignal,
+            isDeadReckoning = isDeadReckoning,
         )
         notificationManager?.notify(NOTIFICATION_ID_MONITORING, notification)
     }
@@ -185,8 +190,10 @@ class MonitoringNotificationHelper @Inject constructor(
         label: String,
         remainingMeters: Float?,
         isWeakSignal: Boolean,
+        isDeadReckoning: Boolean = false,
     ): String {
         return when {
+            isDeadReckoning -> "Sinal de GPS perdido • $label"
             isWeakSignal -> "Sinal de GPS fraco • $label"
             remainingMeters != null -> "Faltam ${formatDistance(remainingMeters)} para $label"
             else -> label

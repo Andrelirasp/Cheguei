@@ -5,6 +5,7 @@
     <string name="home_empty_title">Nenhuma parada salva</string>
     <string name="home_empty_subtitle">Toque em + para escolher sua parada e descansar sem medo de passar do ponto.</string>
     <string name="home_monitoring_badge">Acompanhando</string>
+    <string name="home_monitoring_gps_lost">Sinal de GPS perdido</string>
     <string name="home_add_alarm_cd">Adicionar alarme</string>
     <string name="home_alarm_radius">Área de %1$s</string>
     <string name="editor_title_create">Novo alarme</string>

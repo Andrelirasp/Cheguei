@@ -14,7 +14,6 @@ import dev.carloslira.cheguei.data.repository.AlarmRepository
 import dev.carloslira.cheguei.data.update.GitHubReleaseException
 import dev.carloslira.cheguei.data.update.UpdateRepository
 import dev.carloslira.cheguei.domain.model.MonitorState
-import dev.carloslira.cheguei.domain.schedule.ScheduleWindowCalculator
 import dev.carloslira.cheguei.domain.update.ChecksumMismatchException
 import dev.carloslira.cheguei.domain.update.ReleaseInfo
 import dev.carloslira.cheguei.domain.update.UpdateCheckResult
@@ -34,7 +33,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
-import java.time.ZonedDateTime
 import javax.inject.Inject
 
 @HiltViewModel
@@ -48,8 +46,6 @@ class HomeViewModel internal constructor(
     private val canUseFullScreenIntentProvider: () -> Boolean = { true },
     private val canRequestPackageInstallsProvider: () -> Boolean = { true },
     private val currentVersionNameProvider: () -> String = { BuildConfig.VERSION_NAME },
-    private val scheduleWindowCalculator: ScheduleWindowCalculator = ScheduleWindowCalculator(),
-    private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
 ) : ViewModel() {
 
     @Inject
@@ -59,7 +55,6 @@ class HomeViewModel internal constructor(
         preferencesDataStore: PreferencesDataStore,
         locationServiceController: LocationServiceController,
         updateRepository: UpdateRepository,
-        scheduleWindowCalculator: ScheduleWindowCalculator,
         @ApplicationContext context: Context,
     ) : this(
         alarmRepository = alarmRepository,
@@ -79,8 +74,6 @@ class HomeViewModel internal constructor(
         currentVersionNameProvider = {
             BuildConfig.VERSION_NAME
         },
-        scheduleWindowCalculator = scheduleWindowCalculator,
-        clock = { ZonedDateTime.now() },
     )
 
     private val _editorTarget = MutableStateFlow<EditorTarget?>(null)
@@ -131,12 +124,15 @@ class HomeViewModel internal constructor(
         updateUiStateFlow,
     ) { alarms, monitorState, editorTarget, permissions, updateState ->
         val enabledAlarms = alarms.filter { it.isEnabled }
-        val isWeakSignal = (monitorState as? MonitorState.Monitoring)?.isWeakSignal == true
+        val monitoring = monitorState as? MonitorState.Monitoring
+        val isWeakSignal = monitoring?.isWeakSignal == true
+        val isDeadReckoning = monitoring?.isDeadReckoning == true
         val showBatteryBanner =
             enabledAlarms.isNotEmpty() && !permissions.isIgnoringBattery && !permissions.batteryDismissed
         HomeUiState(
             alarms = alarms,
             isWeakSignal = isWeakSignal,
+            isDeadReckoning = isDeadReckoning,
             editorTarget = editorTarget,
             showBatteryOptimizationBanner = showBatteryBanner,
             showFullScreenIntentBanner = !permissions.canUseFullScreenIntent,
@@ -174,22 +170,6 @@ class HomeViewModel internal constructor(
 
     fun onToggleAlarm(id: Long, enabled: Boolean) {
         viewModelScope.launch {
-            if (!enabled) {
-                val alarm = alarmRepository.getById(id)
-                if (alarm?.scheduleEnabled == true) {
-                    val windowStartMs = scheduleWindowCalculator.activeWindowStartMillis(
-                        daysMask = alarm.scheduleDaysMask,
-                        startMinutes = alarm.scheduleStartMinutes,
-                        endMinutes = alarm.scheduleEndMinutes,
-                        now = clock(),
-                    )
-                    if (windowStartMs != null) {
-                        preferencesDataStore.setScheduleSuppressedWindowStart(id, windowStartMs)
-                    }
-                }
-            } else {
-                preferencesDataStore.clearScheduleSuppressedWindowStart(id)
-            }
             alarmRepository.setEnabled(id, enabled)
             val hasActiveAfterToggle = enabled ||
                 alarmRepository.observeAlarms().firstOrNull().orEmpty()

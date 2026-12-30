@@ -57,4 +57,23 @@ class MonitoringNotificationHelperTest {
 
         assertEquals("Sinal de GPS fraco • Estação Sé", text)
     }
+
+    @Test
+    fun `formatMonitoringText shows lost GPS copy during dead-reckoning and falls back to weak signal`() {
+        val drText = helper.formatMonitoringText(
+            label = "Estação Sé",
+            remainingMeters = 900f,
+            isWeakSignal = false,
+            isDeadReckoning = true,
+        )
+        assertEquals("Sinal de GPS perdido • Estação Sé", drText)
+
+        val fallbackText = helper.formatMonitoringText(
+            label = "Estação Sé",
+            remainingMeters = 900f,
+            isWeakSignal = true,
+            isDeadReckoning = false,
+        )
+        assertEquals("Sinal de GPS fraco • Estação Sé", fallbackText)
+    }
 }

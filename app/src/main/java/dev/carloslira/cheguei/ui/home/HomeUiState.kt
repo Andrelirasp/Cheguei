@@ -9,6 +9,7 @@ import java.io.File
 data class HomeUiState(
     val alarms: List<LocationAlarm> = emptyList(),
     val isWeakSignal: Boolean = false,
+    val isDeadReckoning: Boolean = false,
     val editorTarget: EditorTarget? = null,
     val showBatteryOptimizationBanner: Boolean = false,
     val showFullScreenIntentBanner: Boolean = false,

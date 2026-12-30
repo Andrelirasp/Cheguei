@@ -275,6 +275,7 @@ fun HomeScreen(
                         AlarmListItem(
                             alarm = alarm,
                             isWeakSignal = uiState.isWeakSignal,
+                            isDeadReckoning = uiState.isDeadReckoning,
                             onClick = { viewModel.onEditAlarmClick(alarm.id) },
                             onToggle = { enabled ->
                                 if (!enabled || hasMonitoringPermissions(context)) {
@@ -572,6 +573,7 @@ private fun openAppDetailsSettings(context: Context) {
 private fun AlarmListItem(
     alarm: LocationAlarm,
     isWeakSignal: Boolean,
+    isDeadReckoning: Boolean,
     onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -612,7 +614,7 @@ private fun AlarmListItem(
                 ) {
                     AlarmStatusDot(
                         isEnabled = alarm.isEnabled,
-                        isWeakSignal = isWeakSignal,
+                        isWeakSignal = isWeakSignal || isDeadReckoning,
                     )
                     Text(
                         text = alarm.label,
@@ -629,6 +631,17 @@ private fun AlarmListItem(
                         text = alarm.address,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (alarm.isEnabled && isDeadReckoning) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.home_monitoring_gps_lost),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.tertiary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
