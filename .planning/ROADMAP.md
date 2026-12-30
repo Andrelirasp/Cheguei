@@ -59,7 +59,10 @@ Plans:
   1. `DeadReckoningEstimator` extrapolates position from the last valid GPS speed and bearing (`GeoUtils.bearingDegrees` / `GeoUtils.destinationPoint`), applies ZUPT clamping when stationary via `TYPE_LINEAR_ACCELERATION` variance, grows uncertainty monotonically, and enforces hard bounds (`<= 120s` / `<= 2000m`).
   2. `TriggerValidator` isolates real GPS fixes from synthetic dead-reckoning fixes (`isEstimated = true`), blocks `TriggerMode.EXIT` during dead-reckoning, and gates `TriggerMode.ENTER` on `estimatedAccuracy <= 0.4 * radiusMeters` with 3 consecutive hits aligned to perimeter polling cadence.
   3. Upon exiting a tunnel and receiving a real GPS fix, `TriggerValidator` recovers cleanly without falsely rejecting the post-tunnel position jump as a `> 50 m/s` speed-jump glitch.
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 10-01-PLAN.md — Pure-Kotlin DeadReckoningEstimator + GeoUtils spherical math (LOC-V2-01) and DR-safe TriggerValidator isolation (LOC-V2-02)
 
 ### Phase 11: Inertial Sensor Tracker, Service Integration & Tunnel UX
 **Goal**: Background monitoring seamlessly engages lazy inertial dead-reckoning during tunnels, keeps the user informed with calm Portuguese status copy, and supports GPS-gap testing in debug builds.
@@ -69,12 +72,15 @@ Plans:
   1. `InertialSensorTracker` lazily registers `SensorManager` (`TYPE_LINEAR_ACCELERATION` + `TYPE_GAME_ROTATION_VECTOR` with fallback) only after >10s of GPS loss inside `LocationMonitorService`, using `maxReportLatencyUs` batching and a timeout-bounded `PARTIAL_WAKE_LOCK` (`acquire(timeout)`) explicitly released on `onDestroy()` or end of `DEAD_RECKONING`, with zero new Android permissions.
   2. During active dead-reckoning, `MonitorState.Monitoring` (`isDeadReckoning`) and `MonitoringNotificationHelper` display calm Portuguese tunnel estimation copy, and fall back to `isWeakSignal = true` once dead-reckoning expires.
   3. In `BuildConfig.DEBUG` builds, `MockRouteSimulator` supports simulating GPS-loss tunnel segments to verify dead-reckoning handover and tunnel-exit recovery end-to-end.
-**Plans**: TBD
+**Plans**: 1 plan
+
+Plans:
+- [ ] 10-01-PLAN.md — Pure-Kotlin DeadReckoningEstimator + GeoUtils spherical math (LOC-V2-01) and DR-safe TriggerValidator isolation (LOC-V2-02)
 
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 9. ScheduleReceiver Hardening | v2.0 | 1/1 | Complete    | 2026-12-29 |
-| 10. Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety | v2.0 | 0/TBD | Not started | - |
+| 10. Pure-Kotlin Dead-Reckoning Engine & TriggerValidator Safety | v2.0 | 0/1 | Not started | - |
 | 11. Inertial Sensor Tracker, Service Integration & Tunnel UX | v2.0 | 0/TBD | Not started | - |
