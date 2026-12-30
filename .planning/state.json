@@ -11,23 +11,23 @@
     {
       "number": "6",
       "name": "Schema Migration v1→v2 & Headphone Audio Routing",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "7",
       "name": "Recurring Commute Schedules",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "8",
       "name": "GitHub Releases In-App Auto-Update",
-      "status": "pending"
+      "status": "complete"
     }
   ],
   "next": {
-    "command": "/gsd-progress --next",
-    "label": "Advance to the next step (plan phase 6)",
-    "reason": "Phase 2 of 4 — needs a plan"
+    "command": "/gsd-new-milestone",
+    "label": "Start a new milestone",
+    "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-29T20:48:45.021Z"
+  "updated_at": "2026-12-30T02:09:32.456Z"
 }
