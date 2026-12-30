@@ -75,7 +75,7 @@ Plans:
 **Plans**: 1 plan
 
 Plans:
-- [ ] 10-01-PLAN.md — Pure-Kotlin DeadReckoningEstimator + GeoUtils spherical math (LOC-V2-01) and DR-safe TriggerValidator isolation (LOC-V2-02)
+- [ ] 11-01-PLAN.md — InertialSensorTracker, LocationMonitorService DR integration, "Sinal de GPS perdido" UX, and debug tunnel simulation (LOC-V2-03, LOC-V2-04)
 
 ## Progress
 
